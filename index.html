@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Deca Snake">
+<meta name="theme-color" content="#f6f8fb">
+<title>Deca Snake</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+<div id="app">
+
+  <!-- pick a game -->
+  <section id="home" class="screen">
+    <header class="homeTop">
+      <div class="logo"><span class="lt">DECA</span><span class="ln">SNAKE</span></div>
+      <button id="homeMenu" class="icon" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+      </button>
+    </header>
+    <nav id="tabs" class="tabs">
+      <button data-kind="add"><i>+</i><span>Add</span></button>
+      <button data-kind="sub"><i>&minus;</i><span>Subtract</span></button>
+      <button data-kind="mix"><i>&plusmn;</i><span>Mix</span></button>
+      <button data-kind="times"><i>&times;</i><span>Times</span></button>
+    </nav>
+    <p id="homeTag" class="tag"></p>
+    <div id="cards" class="cards"></div>
+    <div id="dots" class="dots"></div>
+  </section>
+
+  <!-- game -->
+  <section id="game" class="screen hidden">
+    <header class="top">
+      <button id="back" class="icon" aria-label="Back">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="title"><span id="diffName">Add &middot; Easy</span><b id="stageName">Stage 1</b></div>
+      <button id="gameMenu" class="icon" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </header>
+    <div id="goal" class="goal">
+      <div class="track"><div id="fill" class="fill"></div><span id="scoreText" class="scoreText">0 / 200</span></div>
+      <div id="goalText" class="goalText">20 more tens to win</div>
+      <div id="sumChip" class="sumChip hidden"></div>
+    </div>
+    <div id="boardWrap" class="boardWrap">
+      <div id="board" class="board"></div>
+    </div>
+    <footer class="bar">
+      <button id="shuffleBtn" class="tool" aria-label="Shuffle">
+        <svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+        <span id="shuffleBadge" class="badge">4</span>
+        <span class="lbl">Shuffle</span>
+      </button>
+      <button id="finishBtn" class="tool big finish" aria-label="Finish stage">
+        <svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg>
+        <span class="lbl">Finish</span>
+      </button>
+      <button id="hintBtn" class="tool" aria-label="Hint">
+        <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></svg>
+        <span class="badge inf">&infin;</span>
+        <span class="lbl">Hint</span>
+      </button>
+      <div id="bubble" class="bubble hidden"></div>
+    </footer>
+    <div id="cheer" class="cheer hidden"><span class="ci"></span><span class="ct"></span></div>
+    <div id="toast" class="toast hidden"></div>
+  </section>
+
+  <!-- stage won -->
+  <div id="winCard" class="veil hidden">
+    <div class="card win">
+      <div class="burst">&#x1F3C6;</div>
+      <h2 id="winTitle">Stage 1 done!</h2>
+      <p id="winLine"></p>
+      <p class="small">Tap to keep going</p>
+    </div>
+  </div>
+
+  <!-- no moves left -->
+  <div id="stuckCard" class="veil hidden">
+    <div class="card">
+      <h2>No moves left</h2>
+      <p id="stuckLine"></p>
+      <button id="again" class="primary">Try this stage again</button>
+      <button id="toLevels" class="plain">Back to the menu</button>
+    </div>
+  </div>
+
+  <!-- settings -->
+  <div id="menu" class="veil hidden">
+    <div class="card sheet">
+      <h2>Settings</h2>
+      <label class="row"><span>Music</span><input id="musicSw" type="checkbox" class="sw"></label>
+      <label class="row"><span>Sounds</span><input id="soundSw" type="checkbox" class="sw"></label>
+      <button id="howBtn" class="plain">How to play</button>
+      <p class="credit">Piano: Salamander Grand Piano by Alexander Holm, CC BY 3.0. Music written for the game.</p>
+      <button id="menuClose" class="primary">Done</button>
+    </div>
+  </div>
+
+  <!-- how to play -->
+  <div id="how" class="veil hidden">
+    <div class="card how">
+      <h2>How to play</h2>
+      <div id="howSum">
+        <p>Drag your finger through numbers that <b>touch</b> so they <b>make 10</b>. Any order, any way: across, up and down, or diagonal.</p>
+        <div class="rules one"><div class="rule"><div class="mini m-snake"><i class="on">1</i><i class="on">4</i><i>8</i><i>6</i><i>9</i><i class="on">3</i><i>7</i><i>5</i><i class="on">2</i></div><span>1 + 4 + 3 + 2 = 10</span></div></div>
+        <p id="howRed" class="hidden"><b class="red">Red numbers take away.</b> Go past 10, then grab a red one to come back: 7 + 5 <b class="red">&minus;&nbsp;2</b> = 10.</p>
+        <p>The total shows as you go. Wrong way? <b>Slide back</b> along your line and those numbers drop off.</p>
+        <p>Let go on exactly 10 and the numbers burst. Longer chains score more.</p>
+      </div>
+      <div id="howTimes" class="hidden">
+        <p>Drag through <b>three numbers that touch</b> to make a times fact.</p>
+        <div class="rules one"><div class="rule"><div class="mini m-snake"><i class="on">3</i><i>5</i><i>12</i><i>6</i><i class="on">8</i><i>4</i><i>9</i><i>2</i><i class="on">24</i></div><span>3 &times; 8 = 24</span></div></div>
+        <p>Any order works: 24, 8, 3 is fine too. Wrong number? <b>Slide back</b> to drop it.</p>
+      </div>
+      <p>Reach the points goal to pass, then keep going or tap <b>Finish</b>. Clear every number for the <b>grand prize</b>.</p>
+      <p>Numbers too far apart? <b>Shuffle</b> closes the gaps. Hints are free.</p>
+      <button id="howClose" class="primary">Let's play</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
