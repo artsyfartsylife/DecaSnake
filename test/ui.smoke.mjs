@@ -74,6 +74,21 @@ await sleep(1100);
 assert.equal(document.querySelectorAll('.cell').length, G.SIZE - 3, 'spots stay empty');
 assert.equal($('scoreText').textContent, `15 / ${st.target}`);
 
+// drag straight across an empty spot: it lights up and counts as 0
+for (const [i, v] of [[C + 5, 9], [3 * C + 5, 1]]) st.cells[i].v = v;
+st.cells[2 * C + 5].gone = true;
+g.sync();
+g.begin(C + 5);
+g.extend(3 * C + 5);
+assert.deepEqual(g.chain.idx, [C + 5, 3 * C + 5]);
+assert.equal(document.querySelectorAll('.gapLink').length, 1, 'the gap lights up');
+assert.ok(document.querySelector('.gapLink.ten'));
+assert.ok($('sumChip').textContent.endsWith('= 10'));
+g.release();
+assert.equal(st.score, 25);
+assert.equal(document.querySelectorAll('.gapLink').length, 0);
+await sleep(1100);
+
 // hint lights a chain
 $('hintBtn').click();
 assert.ok(document.querySelectorAll('.cell.hint').length >= 2);

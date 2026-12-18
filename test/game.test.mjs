@@ -140,4 +140,32 @@ assert.equal(G.pointsFor(3, 'times-7'), 15);
   assert.equal(facts.length, 2);
   assert.deepEqual(extra.sort((a, b) => a - b), [5]);
 }
+// jumping across empty spots in a straight line
+{
+  const C = G.COLS;
+  const cells = Array.from({ length: G.SIZE }, () => G.cell(5));
+  // 9 at row 1, col 5; the spot below it is empty; 1 at row 3, col 5
+  cells[C + 5].v = 9;
+  cells[2 * C + 5].gone = true;
+  cells[3 * C + 5].v = 1;
+  assert.ok(G.linked(cells, C + 5, 3 * C + 5), 'straight down across a gap');
+  assert.deepEqual(G.gapOf(cells, C + 5, 3 * C + 5), [2 * C + 5]);
+  assert.ok(G.checkChain(cells, [C + 5, 3 * C + 5], 'add-easy').ok);
+  assert.ok(!G.linked(cells, C + 5, 4 * C + 5), 'a number in the way blocks the jump');
+  // across a row with two empty spots
+  cells[1].gone = cells[2].gone = true;
+  cells[0].v = 4; cells[3].v = 6;
+  assert.ok(G.linked(cells, 0, 3));
+  assert.deepEqual(G.gapOf(cells, 3, 0), [2, 1]);
+  // not across a diagonal gap
+  cells[C * 5 + 1].gone = true;
+  assert.ok(!G.linked(cells, C * 4, C * 6 + 2));
+  // a row jump never wraps to the next row
+  assert.ok(!G.linked(cells, C - 1, C));
+  // hints and the stuck check see jumps too
+  const lone = Array.from({ length: G.SIZE }, () => ({ ...G.cell(9), gone: true }));
+  lone[5].gone = false; lone[5].v = 9;
+  lone[5 + 4 * C].gone = false; lone[5 + 4 * C].v = 1;
+  assert.deepEqual(G.findChain(lone, 'add-easy'), [5, 5 + 4 * C]);
+}
 console.log('game ok');

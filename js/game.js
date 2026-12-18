@@ -2,7 +2,8 @@
 //
 // The board is a list of cells read left to right, top to bottom, COLS to a
 // row. A cell is { id, v (the number, can be below zero), gone (cleared) }.
-// Drag through numbers that touch (across, up and down, or diagonally).
+// Drag through numbers that touch (across, up and down, or diagonally),
+// or that share a row or column with only empty spots between them.
 //
 // Four kinds of play, each with its own levels:
 //   add   make exactly 10 with numbers 1 to 9         (Easy, Medium, Hard)
@@ -111,7 +112,49 @@ function around(i, n) {
   return out;
 }
 export const live = (cells, i) => i >= 0 && i < cells.length && !!cells[i] && !cells[i].gone;
-const neighbours = (cells, i) => around(i, cells.length).filter((j) => live(cells, j));
+// The spots strictly between a and b when they share a row or a column,
+// else null.
+export function between(a, b) {
+  if (a === b || a < 0 || b < 0) return null;
+  let d;
+  if (rowOf(a) === rowOf(b)) d = 1;
+  else if (colOf(a) === colOf(b)) d = COLS;
+  else return null;
+  const out = [];
+  const step = b > a ? d : -d;
+  for (let j = a + step; j !== b; j += step) out.push(j);
+  return out;
+}
+// Two numbers link when they touch, or when they share a row or a column
+// with only empty spots between them (the empty spots count as 0).
+export function linked(cells, a, b) {
+  if (touching(a, b)) return true;
+  const gap = between(a, b);
+  return !!gap && gap.length > 0 && gap.every((j) => !live(cells, j));
+}
+// The empty spots a link jumps over (none when the two touch).
+export const gapOf = (cells, a, b) => (touching(a, b) ? [] : between(a, b) || []);
+const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+function neighbours(cells, i) {
+  const out = around(i, cells.length).filter((j) => live(cells, j));
+  // the first number past a run of empty spots, straight up, down, left or right
+  const r = rowOf(i), c = colOf(i);
+  for (const [dr, dc] of DIRS) {
+    let rr = r + dr, cc = c + dc, skipped = 0;
+    while (rr >= 0 && rr < ROWS && cc >= 0 && cc < COLS) {
+      const j = rr * COLS + cc;
+      if (j >= cells.length) break;
+      if (live(cells, j)) {
+        if (skipped) out.push(j);
+        break;
+      }
+      skipped++;
+      rr += dr;
+      cc += dc;
+    }
+  }
+  return out;
+}
 
 // ---- numbers for the sum games ---------------------------------------------
 export function digit(r, level = 'medium', max = 9) {
@@ -304,7 +347,7 @@ export function checkChain(cells, chain, mode) {
   for (let k = 0; k < chain.length; k++) {
     const i = chain[k];
     if (!live(cells, i) || seen.has(i)) return { ok: false, reason: 'bad' };
-    if (k && !touching(chain[k - 1], i)) return { ok: false, reason: 'apart' };
+    if (k && !linked(cells, chain[k - 1], i)) return { ok: false, reason: 'apart' };
     seen.add(i);
   }
   if (kindOf(mode) === 'times') {

@@ -280,6 +280,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .cell.link { background: var(--soft); box-shadow: inset 0 0 0 2px var(--blue); font-weight: 600; color: var(--blue2) !important; z-index: 2; }
 .cell.link.over { background: #ffead6; box-shadow: inset 0 0 0 2px var(--orange); color: #c25c06 !important; }
 .cell.link.ten { background: #d9f5e7; box-shadow: inset 0 0 0 2px #1fa37a; color: #128a63 !important; }
+.gapLink { position: absolute; width: var(--c); height: var(--c); border-radius: 6px; background: var(--soft); box-shadow: inset 0 0 0 2px var(--blue); opacity: .55; pointer-events: none; z-index: 1; }
+.gapLink.over { background: #ffead6; box-shadow: inset 0 0 0 2px var(--orange); }
+.gapLink.ten { background: #d9f5e7; box-shadow: inset 0 0 0 2px #1fa37a; }
 .cell.boom { background: rgba(255, 214, 102, .55); }
 .cell.boom .n { animation: boom .42s ease forwards; }
 @keyframes boom { 35% { transform: scale(1.55); } 100% { transform: scale(0); opacity: 0; } }

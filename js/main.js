@@ -478,7 +478,7 @@ function stepTo(x, y) {
     }
     return;
   }
-  if (d > 0.47 || !G.touching(last, i)) return;
+  if (d > 0.47 || !G.linked(st.cells, last, i)) return;
   const before = chainState(path);
   path.push(i);
   const now = chainState(path);
@@ -527,6 +527,7 @@ function chainState(path) {
 }
 function drawChain() {
   for (const el of board.querySelectorAll('.cell.link')) el.classList.remove('link', 'over', 'ten');
+  for (const el of board.querySelectorAll('.gapLink')) el.remove();
   if (!chain) {
     if (chainLine) chainLine.remove();
     if (runTip) runTip.remove();
@@ -541,6 +542,17 @@ function drawChain() {
     if (!el) continue;
     el.classList.add('link');
     if (cs.state) el.classList.add(cs.state);
+  }
+  // empty spots the chain jumps over light up too (they count as 0)
+  for (let k = 1; k < chain.idx.length; k++) {
+    for (const j of G.gapOf(st.cells, chain.idx[k - 1], chain.idx[k])) {
+      const g = document.createElement('div');
+      const p = posOf(j);
+      g.className = 'gapLink ' + (cs.state || '');
+      g.style.left = p.x + 'px';
+      g.style.top = p.y + 'px';
+      board.appendChild(g);
+    }
   }
   if (!chainLine) {
     chainLine = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
