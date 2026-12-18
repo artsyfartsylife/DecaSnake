@@ -339,7 +339,7 @@ function hud() {
   $('fill').style.width = pct * 100 + '%';
   $('scoreText').textContent = `${st.score} / ${st.target}`;
   const left = G.movesLeft(st);
-  const one = isTimes() ? 'fact' : 'ten';
+  const one = isTimes() ? 'fact' : G.isCountdown(mode) ? 'chain' : 'ten';
   const close = left <= 4 || pct >= 0.8;
   const ready = G.reached(st);
   $('goal').classList.toggle('close', close && !ready);

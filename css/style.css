@@ -350,6 +350,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 @keyframes grandPop { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } }
 
 .mini.m-snake.red i { color: var(--red); width: 34px; }
+.mini.m-snake.red i.on { color: #fff; }
 .m-snake.red { grid-template-columns: repeat(3, 34px); }
 .win .stars { display: flex; justify-content: center; gap: 6px; font-size: 34px; margin: -4px 0 4px; }
 .win .stars i { font-style: normal; animation: starIn .5s cubic-bezier(.2, 1.6, .4, 1) both; }
