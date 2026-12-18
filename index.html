@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=1">
+<link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -50,7 +50,10 @@
     <div id="goal" class="goal">
       <div class="track"><div id="fill" class="fill"></div><span id="scoreText" class="scoreText">0 / 200</span></div>
       <div id="goalText" class="goalText">20 more tens to win</div>
-      <div id="sumChip" class="sumChip hidden"></div>
+    </div>
+    <div id="mathBar" class="mathBar">
+      <div id="bigNum" class="bigNum">10</div>
+      <div id="sumChip" class="sumChip idle"></div>
     </div>
     <div id="boardWrap" class="boardWrap">
       <div id="board" class="board"></div>
@@ -60,10 +63,6 @@
         <svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
         <span id="shuffleBadge" class="badge">4</span>
         <span class="lbl">Shuffle</span>
-      </button>
-      <button id="finishBtn" class="tool big finish" aria-label="Finish stage">
-        <svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg>
-        <span class="lbl">Finish</span>
       </button>
       <button id="hintBtn" class="tool" aria-label="Hint">
         <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></svg>
@@ -80,9 +79,10 @@
   <div id="winCard" class="veil hidden">
     <div class="card win">
       <div class="burst">&#x1F3C6;</div>
+      <div class="stars"><i>&#x2B50;</i><i>&#x2B50;</i><i>&#x2B50;</i></div>
       <h2 id="winTitle">Stage 1 done!</h2>
       <p id="winLine"></p>
-      <p class="small">Tap to keep going</p>
+      <p id="winNext" class="next"></p>
     </div>
   </div>
 
@@ -119,17 +119,23 @@
         <p>The total shows as you go. Wrong way? <b>Slide back</b> along your line and those numbers drop off.</p>
         <p>Let go on exactly 10 and the numbers burst. Longer chains score more.</p>
       </div>
+      <div id="howCount" class="hidden">
+        <p>The big number at the top starts at <b>10</b>. Drag through numbers that <b>touch</b> to <b class="red">take them away</b>.</p>
+        <div class="rules one"><div class="rule"><div class="mini m-snake red"><i class="on">&minus;3</i><i>&minus;8</i><i>&minus;6</i><i>&minus;9</i><i class="on">&minus;5</i><i>&minus;7</i><i>&minus;4</i><i>&minus;6</i><i class="on">&minus;2</i></div><span>10 &minus; 3 &minus; 5 &minus; 2 = 0</span></div></div>
+        <p>The number shrinks as you go. Hit <b>exactly 0</b> and it turns green and bursts. Went past 0? <b>Slide back</b> to drop numbers.</p>
+        <p>On Hard you start at <b>100</b> and take away tens.</p>
+      </div>
       <div id="howTimes" class="hidden">
         <p>Drag through <b>three numbers that touch</b> to make a times fact.</p>
         <div class="rules one"><div class="rule"><div class="mini m-snake"><i class="on">3</i><i>5</i><i>12</i><i>6</i><i class="on">8</i><i>4</i><i>9</i><i>2</i><i class="on">24</i></div><span>3 &times; 8 = 24</span></div></div>
         <p>Any order works: 24, 8, 3 is fine too. Wrong number? <b>Slide back</b> to drop it.</p>
       </div>
-      <p>Reach the points goal to pass, then keep going or tap <b>Finish</b>. Clear every number for the <b>grand prize</b>.</p>
+      <p>Reach the <b>points goal</b> and you go straight to the next stage.</p>
       <p>Numbers too far apart? <b>Shuffle</b> closes the gaps. Hints are free.</p>
       <button id="howClose" class="primary">Let's play</button>
     </div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=1"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

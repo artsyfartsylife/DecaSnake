@@ -120,7 +120,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 }
 .cell {
   position: absolute; left: 0; top: 0; width: var(--c); height: var(--c); display: grid; place-items: center;
-  font-size: calc(var(--c) * .64); font-weight: 400; line-height: 1; color: var(--s0);
+  font-size: calc(var(--c) * .56); font-weight: 400; line-height: 1; color: var(--s0);
   transition: transform .32s cubic-bezier(.2, .8, .2, 1), opacity .3s, color .25s, background-color .2s;
   will-change: transform; border-radius: 6px; z-index: 1;
 }
@@ -290,9 +290,19 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .spark { position: absolute; width: 8px; height: 8px; border-radius: 50%; z-index: 6; pointer-events: none; }
 .goal { position: relative; }
 .sumChip {
-  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 12; background: #263247; color: #fff;
-  padding: 4px 14px; border-radius: 14px; font-weight: 700; font-size: 17px; pointer-events: none; white-space: nowrap;
+  position: relative; z-index: 12; background: #263247; color: #fff; max-width: calc(100vw - 24px);
+  padding: 6px 16px; border-radius: 16px; font-weight: 800; font-size: 20px; pointer-events: none; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; transition: background-color .15s;
 }
+.sumChip.idle { background: transparent; color: #8a94a6; font-weight: 600; font-size: 16px; }
+.mathBar { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 0 8px 6px; }
+.bigNum { display: none; font-size: 56px; font-weight: 900; line-height: 1; color: #263247; transition: color .15s, transform .2s; font-variant-numeric: tabular-nums; }
+#game.count .bigNum { display: block; }
+.bigNum.over { color: var(--orange); }
+.bigNum.ten { color: #1fa37a; transform: scale(1.12); }
+.bigNum.zero { animation: zeroPop .6s cubic-bezier(.2, 1.5, .4, 1); }
+@keyframes zeroPop { 0% { transform: scale(1); } 40% { transform: scale(1.6); } 100% { transform: scale(1.12); } }
+.spark.big { position: fixed; width: 11px; height: 11px; z-index: 70; }
 .sumChip.over { background: var(--orange); }
 .sumChip.ten { background: #1fa37a; }
 .rules.one { grid-template-columns: 1fr; }
@@ -313,8 +323,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .dcard .prog i, .dots i.on { background: #ea5f2e; }
 
 .cell .n { white-space: nowrap; }
-.cell.w2 { font-size: calc(var(--c) * .5); }
-.cell.w3 { font-size: calc(var(--c) * .4); letter-spacing: -.5px; }
+.cell.w2 { font-size: calc(var(--c) * .46); }
+.cell.w3 { font-size: calc(var(--c) * .37); letter-spacing: -.5px; }
 .cell.neg, .cell.neg.link .n, .cell.neg.hint .n { color: var(--red) !important; font-weight: 600; }
 .mini i.red, b.red { color: var(--red); }
 .runTip {
@@ -324,19 +334,26 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 }
 .runTip.over { background: var(--orange); }
 .runTip.ten { background: #1fa37a; }
-.sumChip { font-size: 19px; }
+@media (max-width: 380px) { .sumChip { font-size: 17px; } }
 .sumChip.done { animation: pop .5s ease; }
 .mini.m-snake i { width: 30px; }
 .m-snake { grid-template-columns: repeat(3, 30px); }
 
-/* Finish lights up at the goal */
-#finishBtn { color: #b3bccb; }
-#finishBtn.ready { color: #fff; background: linear-gradient(160deg, #ffb347, #f0642f); box-shadow: 0 6px 18px rgba(240, 100, 47, .35); }
-#finishBtn.ready .lbl { color: #e8632d; }
-#finishBtn svg { stroke-width: 3; }
 .grandBanner { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 60; text-align: center;
   background: linear-gradient(160deg, #ffb347, #f0642f); color: #fff; border-radius: 26px; padding: 22px 30px;
   box-shadow: 0 16px 40px rgba(240, 100, 47, .45); animation: grandPop .6s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none; }
 .grandBanner b { display: block; font-size: 30px; font-weight: 900; letter-spacing: .5px; }
 .grandBanner span { display: block; font-size: 18px; font-weight: 700; margin-top: 4px; }
 @keyframes grandPop { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } }
+
+.mini.m-snake.red i { color: var(--red); width: 34px; }
+.m-snake.red { grid-template-columns: repeat(3, 34px); }
+.win .stars { display: flex; justify-content: center; gap: 6px; font-size: 34px; margin: -4px 0 4px; }
+.win .stars i { font-style: normal; animation: starIn .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.win .stars i:nth-child(2) { animation-delay: .15s; font-size: 42px; }
+.win .stars i:nth-child(3) { animation-delay: .3s; }
+@keyframes starIn { from { transform: scale(0) rotate(-90deg); opacity: 0; } }
+.win h2 { font-size: 32px; }
+.win .next { font-weight: 700; color: #1fa37a; margin-top: 8px; }
+.win .burst { animation: trophy 1.2s ease-in-out infinite; display: inline-block; }
+@keyframes trophy { 50% { transform: translateY(-6px) scale(1.08); } }

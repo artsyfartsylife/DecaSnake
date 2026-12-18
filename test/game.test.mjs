@@ -19,12 +19,24 @@ assert.ok(!G.touching(0, 2));
   assert.equal(G.checkChain(cells, [1, 2], 'add-easy').reason, 'over');
   assert.equal(G.checkChain(cells, [0, 1], 'add-easy').reason, 'under');
 }
-// subtract: 7 + 5 - 2 = 10 (goes over first)
+// mix: 7 + 5 - 2 = 10 (goes over first)
 {
   const cells = fill([7, 5, -2]);
-  assert.equal(G.checkChain(cells, [0, 1], 'sub-easy').reason, 'over');
-  assert.deepEqual(G.checkChain(cells, [0, 1, 2], 'sub-easy'), { ok: true, sum: 10 });
-  assert.deepEqual(G.findChain(cells, 'sub-easy'), [0, 1, 2]);
+  assert.equal(G.checkChain(cells, [0, 1], 'mix-easy').reason, 'over');
+  assert.deepEqual(G.checkChain(cells, [0, 1, 2], 'mix-easy'), { ok: true, sum: 10 });
+  assert.deepEqual(G.findChain(cells, 'mix-easy'), [0, 1, 2]);
+}
+// subtract counts down: 10 - 3 - 5 - 2 = 0; Hard starts at 100
+{
+  const cells = fill([3, 5, 2, 6]);
+  assert.equal(G.aimOf('sub-easy'), 10);
+  assert.equal(G.aimOf('sub-hard'), 100);
+  assert.ok(G.checkChain(cells, [0, 1, 2], 'sub-medium').ok);
+  assert.equal(G.checkChain(cells, [0, 1], 'sub-medium').reason, 'under');
+  assert.equal(G.checkChain(cells, [1, 2, 3], 'sub-medium').reason, 'over', 'past zero');
+  const hund = fill([40, 30, 20, 10], G.SIZE, 90);
+  assert.ok(G.checkChain(hund, [0, 1, 2, 3], 'sub-hard').ok);
+  assert.ok(G.findChain(hund, 'sub-hard'));
 }
 // times: 3, 8, 24 in any order, must be from the table being played
 {
@@ -58,11 +70,13 @@ for (const m of G.ALL_MODES) {
       assert.equal(facts.length, G.SIZE / 3, m + ' splits into whole facts');
       assert.equal(extra.length, 0);
     } else {
-      assert.equal(vals.reduce((a, b) => a + b, 0) % 10, 0, m + ' sum');
-      assert.ok(vals.every((v) => v !== 0 && v <= 9 && v >= -5), m + ' range ' + vals);
+      const aim = G.aimOf(m);
+      assert.equal(vals.reduce((a, b) => a + b, 0) % aim, 0, m + ' sum');
+      if (m === 'sub-hard') assert.ok(vals.every((v) => v % 10 === 0 && v >= 10 && v <= 90), m + ' tens ' + vals);
+      else assert.ok(vals.every((v) => v !== 0 && v <= 9 && v >= -5), m + ' range ' + vals);
       const negs = vals.filter((v) => v < 0).length;
-      if (k === 'add') assert.equal(negs, 0, m);
-      else assert.ok(negs >= (k === 'sub' ? 15 : 4), m + ' has red numbers');
+      if (k !== 'mix') assert.equal(negs, 0, m);
+      else assert.ok(negs >= 4, m + ' has red numbers');
       assert.ok(G.findChain(st.cells, m), m + ' has a ten');
     }
   }
@@ -76,24 +90,27 @@ for (const m of G.ALL_MODES) {
   for (const [a, b, c] of paths) assert.ok(G.touching(a, b) && G.touching(b, c));
 }
 
-// play leaves empty spots; nothing else moves; full clear gets the grand prize
+// play leaves empty spots; nothing else moves; reaching the goal wins at once
 {
   const st = G.newRound('add-easy', 1, 7);
   st.cells = fill([6, 4, 2, 8], 4);
+  st.target = 20;
   const ids = st.cells.map((c) => c.id);
   const res = G.play(st, [0, 1]);
-  assert.ok(res.ok);
+  assert.ok(res.ok && !res.win);
   assert.equal(res.points, 10);
   assert.deepEqual(st.cells.map((c) => c.id), ids);
   assert.ok(st.cells[0].gone && st.cells[1].gone);
+  assert.ok(!G.won(st));
   const res2 = G.play(st, [2, 3]);
-  assert.ok(res2.grand);
-  assert.equal(st.score, 20 + G.GRAND_PRIZE);
-  assert.ok(G.won(st));
+  assert.ok(res2.win);
+  assert.ok(G.won(st) && st.finished);
 }
-// longer chains score more; facts score 15
+// longer chains score more, and in Mix a lot more; facts score 15
 assert.equal(G.pointsFor(2, 'add-easy'), 10);
-assert.equal(G.pointsFor(4, 'mix-hard'), 20);
+assert.equal(G.pointsFor(4, 'add-hard'), 20);
+assert.equal(G.pointsFor(4, 'sub-easy'), 20);
+assert.deepEqual([2, 3, 4, 5, 6, 8].map((n) => G.pointsFor(n, 'mix-hard')), [10, 20, 35, 55, 80, 145]);
 assert.equal(G.pointsFor(3, 'times-7'), 15);
 
 // shuffle closes gaps; times shuffle keeps whole facts touching
@@ -122,13 +139,5 @@ assert.equal(G.pointsFor(3, 'times-7'), 15);
   const { facts, extra } = G.regroup([3, 8, 24, 3, 3, 9, 5], 3);
   assert.equal(facts.length, 2);
   assert.deepEqual(extra.sort((a, b) => a - b), [5]);
-}
-// finish only after the goal
-{
-  const st = G.newRound('add-medium', 1, 3);
-  assert.equal(G.finish(st), false);
-  st.score = st.target;
-  assert.equal(G.finish(st), true);
-  assert.ok(G.won(st));
 }
 console.log('game ok');

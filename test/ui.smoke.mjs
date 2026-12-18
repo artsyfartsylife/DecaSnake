@@ -44,6 +44,9 @@ $('howClose').click();
 let st = g.st;
 assert.equal(st.mode, 'add-easy');
 assert.equal(document.querySelectorAll('.cell').length, G.SIZE);
+assert.equal($('sumChip').textContent, 'Drag numbers that make 10');
+assert.ok($('sumChip').classList.contains('idle'));
+assert.equal($('finishBtn'), null, 'no finish button');
 const C = G.COLS;
 // set a known top row: 6 3 1 2 ...
 for (const [i, v] of [[0, 6], [1, 3], [2, 1], [3, 2], [C, 9], [C + 1, 9], [C + 2, 9]]) st.cells[i].v = v;
@@ -81,21 +84,40 @@ assert.equal($('home').classList.contains('hidden'), false);
 assert.ok(document.querySelector('.dcard.lv-easy .go').textContent === 'Continue');
 tab('sub');
 document.querySelector('.dcard.lv-easy .go').click();
-assert.equal($('howRed').classList.contains('hidden'), false, 'red numbers note shows');
+assert.equal($('howCount').classList.contains('hidden'), false, 'count-down note shows');
+assert.ok($('howRed').classList.contains('hidden'));
 $('howClose').click();
 st = g.st;
 assert.equal(st.mode, 'sub-easy');
-assert.ok(document.querySelectorAll('.cell.neg').length >= 15);
-assert.ok(document.querySelector('.cell.neg').textContent.startsWith('−'));
-for (const [i, v] of [[0, 7], [1, 5], [2, -2]]) st.cells[i].v = v;
+assert.ok($('game').classList.contains('count'));
+assert.equal($('bigNum').textContent, '10');
+assert.equal($('sumChip').textContent, 'Take away to reach 0');
+assert.ok(document.querySelector('.cell').textContent.startsWith('−'), 'subtract tiles show minus');
+for (const [i, v] of [[0, 3], [1, 5], [2, 2], [3, 4]]) st.cells[i].v = v;
 g.sync();
 g.begin(0);
+assert.equal($('bigNum').textContent, '7');
 g.extend(1);
-assert.equal(document.querySelector('.runTip').textContent, '12');
+assert.equal(document.querySelector('.runTip').textContent, '2');
 g.extend(2);
-assert.equal($('sumChip').textContent, '7 + 5 − 2 = 10');
+assert.equal($('sumChip').textContent, '10 − 3 − 5 − 2 = 0');
+assert.equal($('bigNum').textContent, '0');
+assert.ok($('bigNum').classList.contains('ten'));
+g.extend(3);
+assert.ok($('bigNum').classList.contains('over'), 'past zero');
+g.extend(2);
 g.release();
 assert.equal(st.score, 15);
+assert.ok($('bigNum').classList.contains('zero'), 'green zero burst');
+
+// subtract hard starts at 100 with tens
+$('back').click();
+tab('sub');
+document.querySelector('.dcard.lv-hard .go').click();
+st = g.st;
+assert.equal(st.mode, 'sub-hard');
+assert.equal($('bigNum').textContent, '100');
+assert.ok(st.cells.every((c) => c.v % 10 === 0));
 
 // times x3
 $('back').click();
@@ -128,17 +150,25 @@ $('shuffleBtn').click();
 assert.equal(st.shuffles, 2);
 assert.equal(st.cells.length, left);
 
-// finish at the goal, win, next stage
-$('finishBtn').click();
-assert.equal(g.winOpen, false, 'cannot finish early');
-st.score = st.target;
-g.hud();
-assert.ok($('finishBtn').classList.contains('ready'));
-$('finishBtn').click();
-assert.equal(g.winOpen, true);
-g.nextStage();
-assert.equal(g.st.stage, 2);
+// reaching the goal: congratulations, then the next stage on its own
+assert.equal(g.winOpen, false);
+st.score = st.target - 15;
+for (const [i, v] of [[0, 24], [1, 8], [2, 3]]) st.cells[i].v = v;
+g.sync();
+g.begin(0);
+g.extend(1);
+g.extend(2);
+g.release();
+assert.equal(st.score, st.target);
+assert.equal($('goalText').textContent, 'Goal reached!');
+await sleep(1500);
+assert.equal(g.winOpen, true, 'win card opens by itself');
+assert.equal($('winTitle').textContent, 'Congratulations!');
+assert.ok($('winNext').textContent.startsWith('Stage 2'));
 assert.equal(g.save.prog['times-3'].done, 1);
+await sleep(3400);
+assert.equal(g.winOpen, false, 'moves on by itself');
+assert.equal(g.st.stage, 2);
 
 // settings
 $('gameMenu').click();

@@ -18,7 +18,7 @@
 export const COLS = 7;
 export const ROWS = 9;
 export const SIZE = COLS * ROWS;
-export const VER = 1;
+export const VER = 2;
 
 export const KINDS = ['add', 'sub', 'mix', 'times'];
 export const LEVELS = ['easy', 'medium', 'hard'];
@@ -38,7 +38,11 @@ export const CHAIN_BASE = 10; // a ten made of two numbers
 export const CHAIN_EXTRA = 5; // each number past two
 export const FACT_POINTS = 15; // one times fact
 export const LONG_CHAIN = 4; // numbers in a ten that gets a cheer
-export const GRAND_PRIZE = 100; // every number cleared
+
+// Subtract counts down: start at 10 (or 100 on Hard) and take numbers away
+// until it hits 0. Every other sum mode builds up to 10.
+export const aimOf = (mode) => (mode === 'sub-hard' ? 100 : 10);
+export const isCountdown = (mode) => kindOf(mode) === 'sub';
 
 // Small numbers come up more on easier levels. 9s are rare, since a 9 can
 // only go with a 1.
@@ -53,8 +57,8 @@ const SHUFFLES = { add: 4, sub: 4, mix: 4, times: 3 };
 // Points goals, set from play-throughs of a so-so player (tools/sim.mjs).
 const GOALS = {
   'add-easy': 230, 'add-medium': 240, 'add-hard': 240,
-  'sub-easy': 200, 'sub-medium': 210, 'sub-hard': 210,
-  'mix-easy': 210, 'mix-medium': 220, 'mix-hard': 220,
+  'sub-easy': 230, 'sub-medium': 240, 'sub-hard': 240,
+  'mix-easy': 360, 'mix-medium': 370, 'mix-hard': 380,
   times: 240,
 };
 export function targetFor(mode, stage = 1) {
@@ -158,19 +162,21 @@ function subGroup(r, level) {
   return [...split(r, ups, total, 2), ...negs];
 }
 function groupFor(r, kind, level) {
-  if (kind === 'add') return addGroup(r, level);
-  if (kind === 'sub') return subGroup(r, level);
+  if (kind === 'add' || kind === 'sub') return addGroup(r, level);
   return r() < 0.5 ? addGroup(r, level) : subGroup(r, level);
 }
 // A board of n numbers built from sets that each add up to 10, then mixed, so
 // the whole board adds up to a multiple of 10 and a full clear is possible.
 export function sumBoard(r, kind, level, n = SIZE) {
+  // Subtract Hard takes tens away from 100: the same sets, times ten.
+  if (kind === 'sub' && level === 'hard') return sumBoard(r, 'add', 'medium', n).map((v) => v * 10);
+  if (kind === 'sub') level = level === 'easy' ? 'easy' : 'hard';
   const vals = [];
   while (vals.length < n) {
     const left = n - vals.length;
     if (left <= 4) {
       // finish with one last set of exactly the right size
-      if (kind !== 'add' && left >= 3) {
+      if (kind === 'mix' && left >= 3) {
         const k = 1 + Math.floor(r() * 3);
         vals.push(...split(r, left - 1, 10 + k, 2), -k);
       } else vals.push(...split(r, left, 10));
@@ -308,10 +314,18 @@ export function checkChain(cells, chain, mode) {
     return f ? { ok: true, fact: f } : { ok: false, reason: 'notFact' };
   }
   const sum = sumOf(cells, chain);
-  if (sum !== 10) return { ok: false, reason: sum > 10 ? 'over' : 'under', sum };
+  const aim = aimOf(mode);
+  if (sum !== aim) return { ok: false, reason: sum > aim ? 'over' : 'under', sum };
   return { ok: true, sum };
 }
-export const pointsFor = (n, mode) => (kindOf(mode) === 'times' ? FACT_POINTS : CHAIN_BASE + Math.max(0, n - 2) * CHAIN_EXTRA);
+// Mix rewards long chains more and more: 2 numbers 10, 3 → 20, 4 → 35,
+// 5 → 55, 6 → 80. Add and Subtract give 5 more for each number past two.
+export function pointsFor(n, mode) {
+  const k = kindOf(mode);
+  if (k === 'times') return FACT_POINTS;
+  if (k === 'mix') return 5 + (5 * n * (n - 1)) / 2;
+  return CHAIN_BASE + Math.max(0, n - 2) * CHAIN_EXTRA;
+}
 
 // Find a chain that clears, starting from the top of the board. Shorter
 // chains are found first from each start. Returns a list of spots, or null.
@@ -324,28 +338,29 @@ export function findChain(cells, mode, opts = {}) {
     lo = Math.min(lo, c.v);
     hi = Math.max(hi, c.v);
   }
+  const aim = aimOf(mode);
   for (let start = 0; start < cells.length; start++) {
     if (!live(cells, start)) continue;
     for (let len = 2; len <= maxLen; len++) {
-      const hit = dfs(cells, [start], new Set([start]), cells[start].v, len, budget, lo, hi);
+      const hit = dfs(cells, [start], new Set([start]), cells[start].v, len, budget, lo, hi, aim);
       if (hit) return hit;
       if (budget.n <= 0) return null;
     }
   }
   return null;
 }
-function dfs(cells, path, used, sum, len, budget, lo, hi) {
+function dfs(cells, path, used, sum, len, budget, lo, hi, aim) {
   if (--budget.n <= 0) return null;
   const steps = len - path.length;
-  if (steps === 0) return sum === 10 ? path.slice() : null;
-  // can the steps left still land on 10?
-  if (sum + steps * lo > 10 || sum + steps * hi < 10) return null;
+  if (steps === 0) return sum === aim ? path.slice() : null;
+  // can the steps left still land on the aim?
+  if (sum + steps * lo > aim || sum + steps * hi < aim) return null;
   const last = path[path.length - 1];
   for (const j of neighbours(cells, last)) {
     if (used.has(j)) continue;
     path.push(j);
     used.add(j);
-    const hit = dfs(cells, path, used, sum + cells[j].v, len, budget, lo, hi);
+    const hit = dfs(cells, path, used, sum + cells[j].v, len, budget, lo, hi, aim);
     path.pop();
     used.delete(j);
     if (hit) return hit;
@@ -382,7 +397,6 @@ export function newRound(mode, stage, seed) {
     score: 0,
     target: targetFor(mode, stage),
     matches: 0,
-    cleared: false,
     finished: false,
   };
 }
@@ -398,18 +412,13 @@ export function play(st, chain) {
   if (!res.ok) return res;
   const ids = chain.map((i) => st.cells[i].id);
   for (const i of chain) st.cells[i].gone = true;
-  const mp = pointsFor(chain.length, st.mode);
-  let pts = mp;
+  const pts = pointsFor(chain.length, st.mode);
   st.matches++;
-  let grand = false;
-  if (leftCount(st) === 0) {
-    pts += GRAND_PRIZE;
-    grand = true;
-    st.cleared = true;
-    st.finished = true;
-  }
   st.score += pts;
-  return { ok: true, ids, points: pts, matchPoints: mp, grand, fact: res.fact, long: kindOf(st.mode) !== 'times' && chain.length >= LONG_CHAIN };
+  // the stage is won the moment the goal is reached
+  const win = st.score >= st.target;
+  if (win) st.finished = true;
+  return { ok: true, ids, points: pts, matchPoints: pts, win, fact: res.fact, long: kindOf(st.mode) !== 'times' && chain.length >= LONG_CHAIN };
 }
 
 // Close every gap and mix the numbers that are left. In times play, the
@@ -437,15 +446,9 @@ export function shuffle(st) {
 }
 
 export const reached = (st) => st.score >= st.target;
-// A stage is won when the board is clear, or the player taps Finish after
-// reaching the goal, or no moves and no shuffles are left past the goal.
-// Clearing every number always wins.
-export const won = (st) => !!st.finished && (reached(st) || !!st.cleared);
-export function finish(st) {
-  if (!reached(st)) return false;
-  st.finished = true;
-  return true;
-}
+// A stage is won the moment the points goal is reached.
+export const won = (st) => reached(st);
 export const stuck = (st) => !hasChain(st.cells, st.mode);
-// "8 more tens to win": a ten is worth about 12 points, a fact 15
-export const movesLeft = (st) => Math.max(0, Math.ceil((st.target - st.score) / (kindOf(st.mode) === 'times' ? FACT_POINTS : 12)));
+// "8 more tens to win": a ten is worth about 12 points (Mix about 18), a fact 15
+const PER = { times: FACT_POINTS, mix: 18 };
+export const movesLeft = (st) => Math.max(0, Math.ceil((st.target - st.score) / (PER[kindOf(st.mode)] || 12)));

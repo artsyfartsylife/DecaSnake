@@ -9,7 +9,7 @@ const LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const KIND_NAMES = { add: 'Add', sub: 'Subtract', mix: 'Mix', times: 'Times' };
 const TAGS = {
   add: 'Drag through touching numbers that make 10',
-  sub: 'Red numbers take away. Go past 10, then come back',
+  sub: 'Start at 10 and take numbers away until you hit 0',
   mix: 'Some tens need a red number, some don’t',
   times: 'Drag a times fact, like 3, 8 and 24',
 };
@@ -17,12 +17,12 @@ const SUBS = {
   'add-easy': 'Lots of small numbers, so tens are easy to find.',
   'add-medium': 'A few more big numbers to work around.',
   'add-hard': 'Big numbers come up as often as small ones.',
-  'sub-easy': 'Go a little past 10, then take away 1, 2 or 3.',
-  'sub-medium': 'Take away up to 5 to land on 10.',
-  'sub-hard': 'Bigger jumps, and sometimes two red numbers.',
-  'mix-easy': 'Plus and minus together, small numbers.',
-  'mix-medium': 'Plus and minus, a bit more to think about.',
-  'mix-hard': 'Plus and minus with bigger jumps.',
+  'sub-easy': 'Start at 10. Take away small numbers to reach 0.',
+  'sub-medium': 'Start at 10. Bigger numbers to take away.',
+  'sub-hard': 'Start at 100. Take away tens like 40 and 30.',
+  'mix-easy': 'Plus and minus together. Longer chains score way more.',
+  'mix-medium': 'Plus and minus, a bit more to think about. Go long!',
+  'mix-hard': 'Plus and minus with bigger jumps. Go long!',
 };
 const nameOf = (m) => {
   const k = G.kindOf(m);
@@ -35,6 +35,9 @@ const subOf = (m) => {
   return `${n} × 1 up to ${n} × 12`;
 };
 const fmt = (v) => (v < 0 ? '−' + -v : String(v));
+// how a board number looks: in Subtract every number takes away
+const show = (v, m = mode) => (G.isCountdown(m) ? '−' + v : fmt(v));
+const isNeg = (v, m = mode) => v < 0 || G.isCountdown(m);
 const CHEERS = [
   ['🐍', 'Long snake!'], ['🔥', 'Hot streak!'], ['🧮', 'Math whiz!'], ['🎯', 'Right on 10!'],
   ['🚀', 'Big chain!'], ['✨', 'Beautiful!'], ['💥', 'Boom!'], ['🙌', 'Nice one!'],
@@ -109,9 +112,10 @@ function cardArt(m) {
       v = i % 3 === 2 ? n * (1 + Math.floor(r() * 12)) : i % 3 === 0 ? n : 1 + Math.floor(r() * 12);
     } else {
       v = 1 + Math.floor(r() * 9);
-      if (k !== 'add' && i % 4 === 1) v = -(1 + Math.floor(r() * 4));
+      if (k === 'mix' && i % 4 === 1) v = -(1 + Math.floor(r() * 4));
+      if (m === 'sub-hard') v = (1 + Math.floor(r() * 7)) * 10;
     }
-    return '<span>' + fmt(v) + '</span>';
+    return '<span>' + show(v, m) + '</span>';
   }).join('');
 }
 function buildHome() {
@@ -223,6 +227,11 @@ function startGame(m, fresh) {
     save.rounds[m] = st;
   }
   $('game').classList.toggle('times', isTimes());
+  $('game').classList.toggle('count', G.isCountdown(m));
+  clearTimeout($('sumChip')._h);
+  $('sumChip')._h = 0;
+  clearTimeout($('bigNum')._h);
+  idleMath();
   $('home').classList.add('hidden');
   $('game').classList.remove('hidden');
   sound.setTrack(trackFor(st.stage + G.ALL_MODES.indexOf(m)));
@@ -259,7 +268,7 @@ function center(i) {
 function layout() {
   const w = wrap.clientWidth - 6;
   const h = wrap.clientHeight - 24;
-  C = Math.max(30, Math.min(74, Math.floor(w / G.COLS), Math.floor(h / G.ROWS)));
+  C = Math.max(30, Math.min(66, Math.floor(w / G.COLS), Math.floor(h / G.ROWS)));
   board.style.setProperty('--c', C + 'px');
   document.documentElement.style.setProperty('--c', C + 'px');
   board.style.height = G.ROWS * C + 'px';
@@ -297,8 +306,8 @@ function sync(opts = {}) {
         falling.push([el, x, y]);
       } else el.style.transform = `translate(${x}px, ${y}px)`;
     } else el.style.transform = `translate(${x}px, ${y}px)`;
-    const t = fmt(c.v);
-    el.className = 'cell' + (c.v < 0 ? ' neg' : '') + (t.length >= 3 ? ' w3' : t.length === 2 ? ' w2' : '') + (hint.includes(c.id) ? ' hint' : '');
+    const t = show(c.v);
+    el.className = 'cell' + (isNeg(c.v) ? ' neg' : '') + (t.length >= 3 ? ' w3' : t.length === 2 ? ' w2' : '') + (hint.includes(c.id) ? ' hint' : '');
     const n = el.firstChild;
     if (n.textContent !== t) n.textContent = t;
   });
@@ -335,7 +344,7 @@ function hud() {
   const ready = G.reached(st);
   $('goal').classList.toggle('close', close && !ready);
   $('goalText').textContent = ready
-    ? 'Goal reached! Clear the board for the grand prize'
+    ? 'Goal reached!'
     : left === 1
       ? `Just 1 more ${one} to win!`
       : close
@@ -343,7 +352,6 @@ function hud() {
         : `${left} more ${one}s to win`;
   $('diffName').textContent = fullName(st.mode);
   $('stageName').textContent = 'Stage ' + st.stage;
-  $('finishBtn').classList.toggle('ready', ready);
   $('shuffleBadge').textContent = st.shuffles;
   $('shuffleBtn').classList.toggle('empty', st.shuffles <= 0);
 }
@@ -384,7 +392,7 @@ function afterMove() {
   if (!st || winOpen) return;
   if (G.won(st)) {
     clearTimeout(winTimer);
-    winTimer = setTimeout(winStage, st.cleared ? 1800 : 650);
+    winTimer = setTimeout(winStage, 250);
     return;
   }
   hideBubble();
@@ -395,34 +403,17 @@ function afterMove() {
   const what = isTimes() ? 'facts' : 'tens';
   if (st.shuffles > 0) {
     setStuckUI(true);
-    const text = G.reached(st)
-      ? `No more ${what}. Shuffle to close the gaps and keep going, or tap Finish.`
-      : `No more ${what}. Shuffle to close the gaps and mix the numbers.`;
+    const text = `No more ${what}. Shuffle to close the gaps and mix the numbers.`;
     bubbleTimer = setTimeout(() => showBubble(text, 'shuffleBtn'), 1200);
     return;
   }
   setStuckUI(false);
-  if (G.finish(st)) {
-    clearTimeout(winTimer);
-    winTimer = setTimeout(winStage, 900);
-    return;
-  }
   setTimeout(() => {
     $('stuckLine').textContent = `You got ${st.score} of ${st.target} points this time.`;
     $('stuckCard').classList.remove('hidden');
   }, 700);
 }
 
-$('finishBtn').addEventListener('click', () => {
-  if (!st || winOpen) return;
-  flush();
-  hideBubble();
-  if (!G.finish(st)) {
-    toast(`Reach ${st.target} points to finish. ${G.movesLeft(st)} more ${isTimes() ? 'facts' : 'tens'} to go.`);
-    return;
-  }
-  winStage();
-});
 
 // ---------- drag a chain ----------
 let chain = null; // { idx: [board spots], pid, x, y }
@@ -491,7 +482,7 @@ function stepTo(x, y) {
   const before = chainState(path);
   path.push(i);
   const now = chainState(path);
-  if (now.state === 'over' && before.state !== 'over' && G.kindOf(mode) === 'add') sound.miss();
+  if (now.state === 'over' && before.state !== 'over' && G.kindOf(mode) !== 'mix') sound.miss();
   else if (now.state === 'over' && isTimes()) sound.miss();
   else sound.tap();
   drawChain();
@@ -518,6 +509,16 @@ function chainState(path) {
     return { state: 'over', text: 'Just 3 numbers. Slide back', tip: '✗' };
   }
   const sum = vals.reduce((t, v) => t + v, 0);
+  if (G.isCountdown(mode)) {
+    // count down from the start number
+    const aim = G.aimOf(mode);
+    const left = aim - sum;
+    let text = String(aim);
+    for (const v of vals) text += ' − ' + v;
+    text += ' = ' + fmt(left);
+    const state = left < 0 ? 'over' : left === 0 ? 'ten' : '';
+    return { state, text, sum, left, tip: fmt(left) };
+  }
   let text = fmt(vals[0]);
   for (const v of vals.slice(1)) text += v < 0 ? ' − ' + -v : ' + ' + v;
   if (vals.length > 1) text += ' = ' + fmt(sum);
@@ -531,7 +532,7 @@ function drawChain() {
     if (runTip) runTip.remove();
     chainLine = null;
     runTip = null;
-    $('sumChip').classList.add('hidden');
+    idleMath();
     return;
   }
   const cs = chainState(chain.idx);
@@ -561,8 +562,64 @@ function drawChain() {
   runTip.style.left = last.x + 'px';
   runTip.style.top = (above ? last.y - C * 1.05 : last.y + C * 1.05) + 'px';
   const chip = $('sumChip');
+  clearTimeout(chip._h);
   chip.textContent = cs.text;
   chip.className = 'sumChip ' + cs.state;
+  if (G.isCountdown(mode)) setBig(cs.left, cs.state);
+}
+// The line above the board: the big count-down number in Subtract, and the
+// math problem as she drags.
+function setBig(n, state) {
+  const b = $('bigNum');
+  b.textContent = fmt(n);
+  b.className = 'bigNum ' + (state || '');
+}
+function idleMath() {
+  const chip = $('sumChip');
+  if (chip._h) return; // a finished problem is still showing
+  if (!st) return;
+  if (G.isCountdown(mode)) {
+    setBig(G.aimOf(mode), '');
+    chip.textContent = 'Take away to reach 0';
+  } else if (isTimes()) chip.textContent = `Drag a × ${G.tableOf(mode)} fact`;
+  else chip.textContent = 'Drag numbers that make 10';
+  chip.className = 'sumChip idle';
+}
+// keep the finished problem up for a moment
+function holdMath(text, ms = 1100) {
+  const chip = $('sumChip');
+  chip.textContent = text;
+  chip.className = 'sumChip ten done';
+  clearTimeout(chip._h);
+  chip._h = setTimeout(() => {
+    chip._h = 0;
+    if (!chain) idleMath();
+  }, ms);
+}
+function zeroBoom() {
+  const b = $('bigNum');
+  setBig(0, 'ten zero');
+  const r = b.getBoundingClientRect();
+  const colors = ['#1fa37a', '#5ccf9a', '#f3a712', '#2f7fe0', '#ea5f2e', '#7b55d4'];
+  for (let k = 0; k < 22; k++) {
+    const d = document.createElement('i');
+    d.className = 'spark big';
+    d.style.left = r.left + r.width / 2 + 'px';
+    d.style.top = r.top + r.height / 2 + 'px';
+    d.style.background = colors[k % colors.length];
+    document.body.appendChild(d);
+    const a = (Math.PI * 2 * k) / 22 + Math.random() * 0.3;
+    const dist = 60 + Math.random() * 70;
+    const an = d.animate(
+      [{ transform: 'translate(-50%,-50%) scale(1.2)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * dist}px), calc(-50% + ${Math.sin(a) * dist}px)) scale(.2)`, opacity: 0 }],
+      { duration: 700, easing: 'cubic-bezier(.2,.7,.3,1)' }
+    );
+    an.onfinish = () => d.remove();
+  }
+  clearTimeout(b._h);
+  b._h = setTimeout(() => {
+    if (!chain && st && G.isCountdown(mode)) setBig(G.aimOf(mode), '');
+  }, 1200);
 }
 function endChain(quiet) {
   if (!chain) return;
@@ -585,6 +642,12 @@ function chainUp() {
     if (path.length < 2) return endChain(true);
     const n = G.tableOf(mode);
     const kind = G.kindOf(mode);
+    if (G.isCountdown(mode)) {
+      const left = G.aimOf(mode) - res.sum;
+      if (res.reason === 'under') toast(`${left} left. Keep taking away until you hit 0.`);
+      else toast(`That goes past 0, to ${fmt(left)}. Slide back to drop a number.`);
+      return endChain(false);
+    }
     if (res.reason === 'under') toast(`That's ${fmt(res.sum)}. Keep going until it makes 10.`);
     else if (res.reason === 'over')
       toast(kind === 'add' ? `That's ${res.sum}, over 10. Slide back to drop numbers.` : `That's ${res.sum}. Grab a red number to take away, or slide back.`);
@@ -600,6 +663,7 @@ function chainUp() {
 function clearPath(path) {
   const centers = path.map((i) => center(i));
   const end = centers[centers.length - 1];
+  const done = chainState(path);
   const res = G.play(st, path);
   const now = performance.now();
   streak = now - lastMatch < 3500 ? streak + 1 : 0;
@@ -615,9 +679,12 @@ function clearPath(path) {
     }, 60 * k + 120);
   });
   floatPts('+' + res.matchPoints, end.x, end.y - C * 0.4);
-  if (res.fact) factBanner(res.fact);
-  if (res.grand) setTimeout(grandPrize, 60 * path.length + 300);
-  else if (res.long || (isTimes() && streak > 0 && streak % 4 === 0)) {
+  if (res.fact) holdMath(`${res.fact.n} × ${res.fact.k} = ${res.fact.p}`);
+  else holdMath(done.text);
+  if (G.isCountdown(mode)) zeroBoom();
+  if (res.win) {
+    // the goal is reached: celebrate straight away
+  } else if (res.long || (isTimes() && streak > 0 && streak % 4 === 0)) {
     const list = isTimes() ? TIMES_CHEERS : CHEERS;
     const [ic, tx] = list[Math.floor(Math.random() * list.length)];
     cheer(ic, tx);
@@ -630,26 +697,7 @@ function clearPath(path) {
   }, wait);
   hud();
   store();
-  setTimeout(afterMove, wait + 50);
-}
-// say the fact out loud, so to speak
-function factBanner(f) {
-  const chip = $('sumChip');
-  chip.textContent = `${f.n} × ${f.k} = ${f.p}`;
-  chip.className = 'sumChip ten done';
-  clearTimeout(chip._h);
-  chip._h = setTimeout(() => {
-    if (!chain) chip.classList.add('hidden');
-  }, 1100);
-}
-function grandPrize() {
-  const b = document.createElement('div');
-  b.className = 'grandBanner';
-  b.innerHTML = '<b>Board cleared!</b><span>Grand prize +' + G.GRAND_PRIZE + '</span>';
-  document.body.appendChild(b);
-  setTimeout(() => b.remove(), 1700);
-  sound.fanfare();
-  confetti();
+  setTimeout(afterMove, res.win ? 60 * path.length + 300 : wait + 50);
 }
 function burst(c) {
   const colors = ['#2f7fe0', '#5ccf9a', '#f3a712', '#7b55d4', '#ea5f2e'];
@@ -785,15 +833,15 @@ function winStage() {
   p.stage = st.stage + 1;
   save.rounds[st.mode] = null;
   store(true);
-  $('winTitle').textContent = `Stage ${st.stage} done!`;
-  $('winLine').textContent = st.cleared
-    ? `Whole board cleared! Grand prize included: ${st.score} points.`
-    : `${PRAISE[Math.floor(Math.random() * PRAISE.length)]} ${st.score} points.`;
+  $('winTitle').textContent = 'Congratulations!';
+  $('winLine').textContent = `Stage ${st.stage} done. ${PRAISE[Math.floor(Math.random() * PRAISE.length)]} ${st.score} points.`;
+  $('winNext').textContent = `Stage ${st.stage + 1} is next…`;
   $('winCard').classList.remove('hidden');
   sound.fanfare();
   confetti();
+  fireworks();
   clearTimeout(winTimer);
-  winTimer = setTimeout(nextStage, 2400);
+  winTimer = setTimeout(nextStage, 3200);
 }
 function nextStage() {
   if (!winOpen) return;
@@ -823,6 +871,33 @@ function confetti() {
     );
     a.onfinish = () => c.remove();
   }
+}
+
+// bursts of colour from the middle of the screen
+function fireworks() {
+  const colors = ['#2f7fe0', '#12948f', '#f3a712', '#ea5f2e', '#7b55d4', '#5ccf9a', '#ff6fa8'];
+  const spots = [[50, 38], [24, 26], [76, 28], [30, 62], [70, 60]];
+  spots.forEach(([px, py], s) => {
+    setTimeout(() => {
+      const cx = (px / 100) * window.innerWidth, cy = (py / 100) * window.innerHeight;
+      for (let k = 0; k < 26; k++) {
+        const d = document.createElement('i');
+        d.className = 'spark big';
+        d.style.position = 'fixed';
+        d.style.left = cx + 'px';
+        d.style.top = cy + 'px';
+        d.style.background = colors[(k + s) % colors.length];
+        document.body.appendChild(d);
+        const a = (Math.PI * 2 * k) / 26;
+        const dist = 70 + Math.random() * 80;
+        const an = d.animate(
+          [{ transform: 'translate(-50%,-50%) scale(1.3)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * dist}px), calc(-50% + ${Math.sin(a) * dist + 30}px)) scale(.2)`, opacity: 0 }],
+          { duration: 900, easing: 'cubic-bezier(.15,.7,.3,1)' }
+        );
+        an.onfinish = () => d.remove();
+      }
+    }, s * 260);
+  });
 }
 
 // ---------- out of moves ----------
@@ -861,9 +936,10 @@ let howKind = 'add';
 function openHow() {
   const inGame = !$('game').classList.contains('hidden');
   howKind = inGame ? G.kindOf(mode) : save.tab;
-  $('howSum').classList.toggle('hidden', howKind === 'times');
+  $('howSum').classList.toggle('hidden', howKind === 'times' || howKind === 'sub');
+  $('howCount').classList.toggle('hidden', howKind !== 'sub');
   $('howTimes').classList.toggle('hidden', howKind !== 'times');
-  $('howRed').classList.toggle('hidden', howKind === 'add');
+  $('howRed').classList.toggle('hidden', howKind !== 'mix');
   $('how').classList.remove('hidden');
 }
 $('howBtn').addEventListener('click', () => {
