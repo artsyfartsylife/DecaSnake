@@ -304,7 +304,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .mathTop { display: flex; align-items: center; justify-content: center; gap: 16px; }
 .array { display: none; gap: 2px; align-content: center; }
 #game.times .array:not(:empty) { display: grid; }
-.array i { width: var(--d, 10px); height: var(--d, 10px); border-radius: 50%; background: #dfe5ee; transition: background .15s; }
+.array i { width: var(--d, 10px); height: var(--d, 10px); border-radius: 50%; background: #d3dbe6; transition: background .15s; }
 .array i.on { background: var(--blue); }
 .array.ten i.on { background: #1fa37a; }
 .array.over i.on, .array i.extra { background: var(--orange); }

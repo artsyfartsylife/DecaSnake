@@ -173,6 +173,8 @@ assert.equal(st.score, 20);
 assert.equal($('sumChip').textContent, '3 + 3 + 3 + 3 = 12, so 4 × 3 = 12');
 assert.equal($('bigNum').textContent, '12');
 assert.ok($('bigNum').classList.contains('zero'), 'big number bursts');
+assert.equal($('array').querySelectorAll('i').length, 12, 'the finished dots stay for the old big number');
+assert.equal($('array').querySelectorAll('i.on').length, 12);
 assert.ok(st.goal.aim > 0 && st.goal.aim % 3 === 0, 'a new big number');
 await sleep(1300);
 assert.equal($('bigNum').textContent, String(st.goal.aim));

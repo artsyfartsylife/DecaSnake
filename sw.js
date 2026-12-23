@@ -1,7 +1,7 @@
 // Offline support. App files are fetched fresh when online (so updates show
 // up at once) and served from the cache when offline. Bump VERSION on every
 // release.
-const VERSION = 'decasnake-v5';
+const VERSION = 'decasnake-v6';
 
 const ASSETS = [
   './',

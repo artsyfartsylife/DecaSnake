@@ -243,7 +243,8 @@ function startGame(m, fresh) {
   sync({ fall: st.cells.map((c) => c.id) });
   hud();
   store();
-  const seenKey = G.kindOf(m);
+  // the new Times rules get their own first look, even after the old ones
+  const seenKey = G.kindOf(m) === 'times' ? 'times2' : G.kindOf(m);
   if (!save.seen[seenKey]) openHow();
   else if (isTimes() && !isCounting() && !save.seen.timesPairs) {
     // first time past counting: say what changed
@@ -633,14 +634,13 @@ function idleMath() {
 // Rows of dots beside the big number show what the times fact means.
 // Counting: one row of n dots for each n dragged, with the rows still to go
 // shown faint. Two numbers a and b: a rows of b dots.
-function drawArray(cs) {
+function drawArray(cs, aim = aimNow()) {
   const box = $('array');
   if (!isTimes()) {
     box.innerHTML = '';
     return;
   }
   const n = G.tableOf(mode);
-  const aim = aimNow();
   let rows = 0, cols = 0, filled = 0, state = cs ? cs.state : '';
   if (isCounting()) {
     if (!aim) return (box.innerHTML = '');
@@ -705,7 +705,7 @@ function zeroBoom(shown = 0) {
 // Times: the big number bursts green with its dots full, then the next one comes up.
 function aimBoom(p, done) {
   zeroBoom(p);
-  drawArray({ ...done, state: 'ten' });
+  drawArray({ ...done, state: 'ten' }, p);
 }
 function endChain(quiet) {
   if (!chain) return;
@@ -1042,7 +1042,7 @@ $('howBtn').addEventListener('click', () => {
 });
 const closeHow = () => {
   $('how').classList.add('hidden');
-  save.seen[howKind] = true;
+  save.seen[howKind === 'times' ? 'times2' : howKind] = true;
   store();
 };
 $('howClose').addEventListener('click', closeHow);
