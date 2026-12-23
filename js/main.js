@@ -1033,6 +1033,7 @@ function openHow() {
   $('howSum').classList.toggle('hidden', howKind === 'times' || howKind === 'sub');
   $('howCount').classList.toggle('hidden', howKind !== 'sub');
   $('howTimes').classList.toggle('hidden', howKind !== 'times');
+  $('howN').textContent = inGame && isTimes() ? G.tableOf(mode) : 3;
   $('howRed').classList.toggle('hidden', howKind !== 'mix');
   $('how').classList.remove('hidden');
 }

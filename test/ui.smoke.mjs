@@ -140,6 +140,7 @@ tab('times');
 assert.deepEqual([...document.querySelectorAll('.dcard h3')].slice(0, 5).map((h) => h.textContent), ['×2', '×5', '×10', '×3', '×4']);
 document.querySelectorAll('.dcard .go')[3].click();
 assert.equal($('howTimes').classList.contains('hidden'), false);
+assert.equal($('howN').textContent, '3');
 $('howClose').click();
 st = g.st;
 assert.equal(st.mode, 'times-3');
