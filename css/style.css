@@ -301,7 +301,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .mathBar { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 0 8px 6px; }
 .bigNum { display: none; font-size: 56px; font-weight: 900; line-height: 1; color: #263247; transition: color .15s, transform .2s; font-variant-numeric: tabular-nums; }
 #game.count .bigNum, #game.times .bigNum { display: block; }
-.mathTop { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.mathTop { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 66px; }
+#game:not(.count):not(.times) .mathTop { display: none; }
 .array { display: none; gap: 2px; align-content: center; }
 #game.times .array:not(:empty) { display: grid; }
 .array i { width: var(--d, 10px); height: var(--d, 10px); border-radius: 50%; background: #d3dbe6; transition: background .15s; }

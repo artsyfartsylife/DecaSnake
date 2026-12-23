@@ -648,13 +648,15 @@ function drawArray(cs, aim = aimNow()) {
     filled = cs && cs.rows ? cs.rows : 0;
     rows = Math.max(aim / n, filled);
   } else if (cs && cs.pair) {
-    [rows, cols] = cs.pair;
+    // fewer rows than columns, so a big fact like 12 × 6 still fits as dots
+    rows = Math.min(...cs.pair);
+    cols = Math.max(...cs.pair);
     filled = rows;
   } else {
     box.innerHTML = '';
     return;
   }
-  const size = Math.max(4, Math.min(12, Math.floor(64 / rows) - 2, Math.floor(150 / cols) - 2));
+  const size = Math.max(3, Math.min(12, Math.floor((64 - 2 * (rows - 1)) / rows), Math.floor((150 - 2 * (cols - 1)) / cols)));
   box.style.setProperty('--d', size + 'px');
   box.style.gridTemplateColumns = `repeat(${cols}, var(--d))`;
   box.className = 'array ' + (state || '');
@@ -747,7 +749,10 @@ function chainUp() {
       toast(kind === 'add' ? `That's ${res.sum}, over 10. Slide back to drop numbers.` : `That's ${res.sum}. Grab a red number to take away, or slide back.`);
     else if (res.reason === 'notTable') toast(`Only ${n}s count here. Slide back to drop the other number.`);
     else if (res.reason === 'long') toast(`Just 2 numbers that multiply to make ${aimNow()}.`);
-    else if (res.reason === 'notFact') toast(`That makes ${res.p}, not ${aimNow()}. Try another pair!`);
+    else if (res.reason === 'notFact') {
+      const [a, b] = path.map((i) => st.cells[i].v);
+      toast(`${a} × ${b} = ${res.p}, not ${aimNow()}. Try another pair!`);
+    }
     return endChain(false);
   }
   chain = null;
