@@ -11,7 +11,7 @@ const TAGS = {
   add: 'Drag through touching numbers that make 10',
   sub: 'Start at 10 and take numbers away until you hit 0',
   mix: 'Some tens need a red number, some don’t',
-  times: 'Drag a times fact, like 3, 8 and 24',
+  times: 'Reach the big number: count by 3s, then find a times fact',
 };
 const SUBS = {
   'add-easy': 'Lots of small numbers, so tens are easy to find.',
@@ -32,7 +32,7 @@ const fullName = (m) => KIND_NAMES[G.kindOf(m)] + ' · ' + nameOf(m);
 const subOf = (m) => {
   if (G.kindOf(m) !== 'times') return SUBS[m];
   const n = G.tableOf(m);
-  return `${n} × 1 up to ${n} × 12`;
+  return `Count by ${n}s to the big number, then find ${n} × 1 up to ${n} × 12.`;
 };
 const fmt = (v) => (v < 0 ? '−' + -v : String(v));
 // how a board number looks: in Subtract every number takes away
@@ -109,7 +109,7 @@ function cardArt(m) {
     let v;
     if (k === 'times') {
       const n = G.tableOf(m);
-      v = i % 3 === 2 ? n * (1 + Math.floor(r() * 12)) : i % 3 === 0 ? n : 1 + Math.floor(r() * 12);
+      v = i % 2 === 0 ? n : 1 + Math.floor(r() * 12);
     } else {
       v = 1 + Math.floor(r() * 9);
       if (k === 'mix' && i % 4 === 1) v = -(1 + Math.floor(r() * 4));
@@ -212,6 +212,8 @@ let winOpen = false;
 const els = new Map(); // id -> element
 let C = 50; // cell size in px
 const isTimes = () => G.kindOf(mode) === 'times';
+const isCounting = () => !!st && G.isCounting(mode, st.stage);
+const aimNow = () => (st && st.goal ? st.goal.aim : 0);
 
 const board = $('board');
 const wrap = $('boardWrap');
@@ -227,6 +229,7 @@ function startGame(m, fresh) {
     save.rounds[m] = st;
   }
   $('game').classList.toggle('times', isTimes());
+  $('game').classList.toggle('counting', isCounting());
   $('game').classList.toggle('count', G.isCountdown(m));
   clearTimeout($('sumChip')._h);
   $('sumChip')._h = 0;
@@ -242,6 +245,16 @@ function startGame(m, fresh) {
   store();
   const seenKey = G.kindOf(m);
   if (!save.seen[seenKey]) openHow();
+  else if (isTimes() && !isCounting() && !save.seen.timesPairs) {
+    // first time past counting: say what changed
+    save.seen.timesPairs = true;
+    store();
+    setTimeout(() => {
+      showBubble('New! Now find two numbers that multiply to make the big number.', 'hintBtn');
+      clearTimeout(bubbleTimer);
+      bubbleTimer = setTimeout(hideBubble, 5000);
+    }, 900);
+  }
   setTimeout(afterMove, 700);
 }
 
@@ -307,7 +320,8 @@ function sync(opts = {}) {
       } else el.style.transform = `translate(${x}px, ${y}px)`;
     } else el.style.transform = `translate(${x}px, ${y}px)`;
     const t = show(c.v);
-    el.className = 'cell' + (isNeg(c.v) ? ' neg' : '') + (t.length >= 3 ? ' w3' : t.length === 2 ? ' w2' : '') + (hint.includes(c.id) ? ' hint' : '');
+    const tbl = isTimes() && isCounting() ? (c.v === G.tableOf(mode) ? ' tbl' : ' dim') : '';
+    el.className = 'cell' + (isNeg(c.v) ? ' neg' : '') + (t.length >= 3 ? ' w3' : t.length === 2 ? ' w2' : '') + tbl + (hint.includes(c.id) ? ' hint' : '');
     const n = el.firstChild;
     if (n.textContent !== t) n.textContent = t;
   });
@@ -492,21 +506,29 @@ function chainState(path) {
   const vals = path.map((i) => st.cells[i].v);
   if (isTimes()) {
     const n = G.tableOf(mode);
-    if (vals.length === 1) return { state: '', text: fmt(vals[0]), tip: '' };
+    const aim = aimNow();
+    if (isCounting()) {
+      // count up by the table's number: 3 + 3 + 3 = 9
+      if (vals.some((v) => v !== n)) return { state: 'over', text: `Only ${n}s count. Slide back`, tip: '✗', rows: 0 };
+      const sum = vals.length * n;
+      let text = vals.join(' + ');
+      if (vals.length > 1) text += ' = ' + sum;
+      const state = sum > aim ? 'over' : sum === aim ? 'ten' : '';
+      if (state === 'ten') text += `, so ${vals.length} × ${n} = ${sum}`;
+      return { state, text, sum, tip: String(sum), rows: vals.length };
+    }
+    if (vals.length === 1) {
+      const a = vals[0];
+      const ok = a > 0 && aim % a === 0 && aim / a <= 12;
+      return { state: '', text: ok ? `${a} × ? = ${aim}` : `${a} × ? … try another`, tip: '' };
+    }
     if (vals.length === 2) {
       const [a, b] = vals;
-      const lo = Math.min(a, b), hi = Math.max(a, b);
-      let text = `${a}, ${b}`;
-      if (a <= 12 && b <= 12) text = `${a} × ${b} = ?`;
-      if (hi > 12 && hi % lo === 0) text = `${lo} × ? = ${hi}`;
-      return { state: '', text, tip: '' };
+      const p = a * b;
+      if (p === aim) return { state: 'ten', text: `${a} × ${b} = ${p}`, tip: '✓', pair: [a, b] };
+      return { state: 'over', text: `${a} × ${b} = ${p}, not ${aim}`, tip: '✗', pair: [a, b] };
     }
-    if (vals.length === 3) {
-      const f = G.isFact(vals, n);
-      if (f) return { state: 'ten', text: `${f.n} × ${f.k} = ${f.p}`, tip: '✓' };
-      return { state: 'over', text: `Not a × ${n} fact. Slide back`, tip: '✗' };
-    }
-    return { state: 'over', text: 'Just 3 numbers. Slide back', tip: '✗' };
+    return { state: 'over', text: 'Just 2 numbers. Slide back', tip: '✗' };
   }
   const sum = vals.reduce((t, v) => t + v, 0);
   if (G.isCountdown(mode)) {
@@ -578,12 +600,16 @@ function drawChain() {
   chip.textContent = cs.text;
   chip.className = 'sumChip ' + cs.state;
   if (G.isCountdown(mode)) setBig(cs.left, cs.state);
+  if (isTimes()) {
+    setBig(aimNow(), cs.state === 'ten' ? 'ten' : '');
+    drawArray(cs);
+  }
 }
 // The line above the board: the big count-down number in Subtract, and the
 // math problem as she drags.
 function setBig(n, state) {
   const b = $('bigNum');
-  b.textContent = fmt(n);
+  b.textContent = typeof n === 'number' ? fmt(n) : n;
   b.className = 'bigNum ' + (state || '');
 }
 function idleMath() {
@@ -593,9 +619,51 @@ function idleMath() {
   if (G.isCountdown(mode)) {
     setBig(G.aimOf(mode), '');
     chip.textContent = 'Take away to reach 0';
-  } else if (isTimes()) chip.textContent = `Drag a × ${G.tableOf(mode)} fact`;
+  } else if (isTimes()) {
+    const n = G.tableOf(mode);
+    const aim = aimNow();
+    setBig(aim || '?', '');
+    drawArray(null);
+    if (!aim) chip.textContent = 'Tap Shuffle for more';
+    else chip.textContent = isCounting() ? `Count by ${n}s to ${aim}` : `Find two numbers: ? × ? = ${aim}`;
+  }
   else chip.textContent = 'Drag numbers that make 10';
   chip.className = 'sumChip idle';
+}
+// Rows of dots beside the big number show what the times fact means.
+// Counting: one row of n dots for each n dragged, with the rows still to go
+// shown faint. Two numbers a and b: a rows of b dots.
+function drawArray(cs) {
+  const box = $('array');
+  if (!isTimes()) {
+    box.innerHTML = '';
+    return;
+  }
+  const n = G.tableOf(mode);
+  const aim = aimNow();
+  let rows = 0, cols = 0, filled = 0, state = cs ? cs.state : '';
+  if (isCounting()) {
+    if (!aim) return (box.innerHTML = '');
+    cols = n;
+    filled = cs && cs.rows ? cs.rows : 0;
+    rows = Math.max(aim / n, filled);
+  } else if (cs && cs.pair) {
+    [rows, cols] = cs.pair;
+    filled = rows;
+  } else {
+    box.innerHTML = '';
+    return;
+  }
+  const size = Math.max(4, Math.min(12, Math.floor(64 / rows) - 2, Math.floor(150 / cols) - 2));
+  box.style.setProperty('--d', size + 'px');
+  box.style.gridTemplateColumns = `repeat(${cols}, var(--d))`;
+  box.className = 'array ' + (state || '');
+  let html = '';
+  for (let r = 0; r < rows; r++) {
+    const on = r < filled ? (r >= aim / n && isCounting() ? ' on extra' : ' on') : '';
+    for (let c = 0; c < cols; c++) html += `<i class="${on.trim()}"></i>`;
+  }
+  box.innerHTML = html;
 }
 // keep the finished problem up for a moment
 function holdMath(text, ms = 1100) {
@@ -608,9 +676,9 @@ function holdMath(text, ms = 1100) {
     if (!chain) idleMath();
   }, ms);
 }
-function zeroBoom() {
+function zeroBoom(shown = 0) {
   const b = $('bigNum');
-  setBig(0, 'ten zero');
+  setBig(shown, 'ten zero');
   const r = b.getBoundingClientRect();
   const colors = ['#1fa37a', '#5ccf9a', '#f3a712', '#2f7fe0', '#ea5f2e', '#7b55d4'];
   for (let k = 0; k < 22; k++) {
@@ -631,7 +699,13 @@ function zeroBoom() {
   clearTimeout(b._h);
   b._h = setTimeout(() => {
     if (!chain && st && G.isCountdown(mode)) setBig(G.aimOf(mode), '');
+    if (!chain && st && isTimes()) idleMath();
   }, 1200);
+}
+// Times: the big number bursts green with its dots full, then the next one comes up.
+function aimBoom(p, done) {
+  zeroBoom(p);
+  drawArray({ ...done, state: 'ten' });
 }
 function endChain(quiet) {
   if (!chain) return;
@@ -649,11 +723,19 @@ function endChain(quiet) {
 }
 function chainUp() {
   const path = chain.idx.slice();
-  const res = G.checkChain(st.cells, path, mode);
+  const res = G.checkChain(st.cells, path, mode, st.goal);
   if (!res.ok) {
     if (path.length < 2) return endChain(true);
     const n = G.tableOf(mode);
     const kind = G.kindOf(mode);
+    if (kind === 'times' && res.reason === 'under') {
+      toast(`That's ${res.sum}. Keep counting by ${n}s to ${aimNow()}.`);
+      return endChain(false);
+    }
+    if (kind === 'times' && res.reason === 'over') {
+      toast(`That's ${res.sum}, past ${aimNow()}. Slide back to drop a ${n}.`);
+      return endChain(false);
+    }
     if (G.isCountdown(mode)) {
       const left = G.aimOf(mode) - res.sum;
       if (res.reason === 'under') toast(`${left} left. Keep taking away until you hit 0.`);
@@ -663,9 +745,9 @@ function chainUp() {
     if (res.reason === 'under') toast(`That's ${fmt(res.sum)}. Keep going until it makes 10.`);
     else if (res.reason === 'over')
       toast(kind === 'add' ? `That's ${res.sum}, over 10. Slide back to drop numbers.` : `That's ${res.sum}. Grab a red number to take away, or slide back.`);
-    else if (res.reason === 'short') toast(`A times fact takes 3 numbers, like ${n}, 2 and ${n * 2}.`);
-    else if (res.reason === 'long') toast(`Just 3 numbers, like ${n}, 2 and ${n * 2}.`);
-    else if (res.reason === 'notFact') toast(`That's not a × ${n} fact. Try again!`);
+    else if (res.reason === 'notTable') toast(`Only ${n}s count here. Slide back to drop the other number.`);
+    else if (res.reason === 'long') toast(`Just 2 numbers that multiply to make ${aimNow()}.`);
+    else if (res.reason === 'notFact') toast(`That makes ${res.p}, not ${aimNow()}. Try another pair!`);
     return endChain(false);
   }
   chain = null;
@@ -691,9 +773,9 @@ function clearPath(path) {
     }, 60 * k + 120);
   });
   floatPts('+' + res.matchPoints, end.x, end.y - C * 0.4);
-  if (res.fact) holdMath(`${res.fact.n} × ${res.fact.k} = ${res.fact.p}`);
-  else holdMath(done.text);
+  holdMath(done.text);
   if (G.isCountdown(mode)) zeroBoom();
+  if (isTimes()) aimBoom(res.fact.p, done);
   if (res.win) {
     // the goal is reached: celebrate straight away
   } else if (res.long || (isTimes() && streak > 0 && streak % 4 === 0)) {
@@ -816,7 +898,7 @@ $('hintBtn').addEventListener('click', () => {
   hideBubble();
   disarm();
   clearHint();
-  const p = G.findChain(st.cells, mode);
+  const p = G.hintFor(st);
   if (!p) {
     afterMove();
     clearTimeout(bubbleTimer);
@@ -997,7 +1079,7 @@ if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
 // test hook
 window.__deca = {
   get st() { return st; }, get chain() { return chain; }, get winOpen() { return winOpen; },
-  G, startGame, sync, els, clearPath, save, hud, nextStage, stepTo, chainState,
+  G, startGame, sync, els, clearPath, save, hud, nextStage, stepTo, chainState, idleMath,
   begin(i) { chain = { idx: [i], pid: 1, x: 0, y: 0 }; drawChain(); },
   extend(i) { const s = center(i); const b = board.getBoundingClientRect(); stepTo(b.left + 2 + s.x, b.top + s.y); },
   release() { chainUp(); },

@@ -134,28 +134,48 @@ assert.equal(st.mode, 'sub-hard');
 assert.equal($('bigNum').textContent, '100');
 assert.ok(st.cells.every((c) => c.v % 10 === 0));
 
-// times x3
+// times x3, stage 1: count up by 3s to the big number
 $('back').click();
 tab('times');
-document.querySelectorAll('.dcard .go')[1].click();
+assert.deepEqual([...document.querySelectorAll('.dcard h3')].slice(0, 5).map((h) => h.textContent), ['×2', '×5', '×10', '×3', '×4']);
+document.querySelectorAll('.dcard .go')[3].click();
 assert.equal($('howTimes').classList.contains('hidden'), false);
 $('howClose').click();
 st = g.st;
 assert.equal(st.mode, 'times-3');
-for (const [i, v] of [[0, 24], [1, 8], [2, 3], [3, 4]]) st.cells[i].v = v;
+assert.ok($('game').classList.contains('times') && $('game').classList.contains('counting'));
+assert.equal($('bigNum').textContent, String(st.goal.aim), 'big number shows the goal');
+assert.equal($('sumChip').textContent, `Count by 3s to ${st.goal.aim}`);
+assert.equal($('array').children.length, st.goal.aim, 'faint dots for the goal');
+assert.ok(document.querySelector('.cell.tbl') && document.querySelector('.cell.dim'), '3s stand out');
+st.goal = { aim: 12, count: true };
+for (const [i, v] of [[0, 3], [1, 3], [2, 3], [3, 3], [4, 5]]) st.cells[i].v = v;
 g.sync();
+g.idleMath();
+assert.equal($('bigNum').textContent, '12');
 g.begin(0);
+assert.equal($('array').querySelectorAll('i.on').length, 3, 'one row of 3 dots');
+assert.equal($('array').children.length, 12);
 g.extend(1);
-assert.equal($('sumChip').textContent, '8 × ? = 24');
+assert.equal($('sumChip').textContent, '3 + 3 = 6');
+assert.equal(document.querySelector('.runTip').textContent, '6');
 g.extend(2);
-assert.equal($('sumChip').textContent, '3 × 8 = 24');
 g.extend(3);
-assert.ok(document.querySelector('.cell.link.over'), 'a 4th number is too many');
-g.extend(2);
-assert.deepEqual(g.chain.idx, [0, 1, 2]);
+assert.equal($('sumChip').textContent, '3 + 3 + 3 + 3 = 12, so 4 × 3 = 12');
+assert.ok($('array').classList.contains('ten'));
+assert.equal($('array').querySelectorAll('i.on').length, 12);
+g.extend(4);
+assert.equal($('sumChip').textContent, 'Only 3s count. Slide back');
+g.extend(3);
+assert.deepEqual(g.chain.idx, [0, 1, 2, 3]);
 g.release();
-assert.equal(st.score, 15);
-assert.equal($('sumChip').textContent, '3 × 8 = 24');
+assert.equal(st.score, 20);
+assert.equal($('sumChip').textContent, '3 + 3 + 3 + 3 = 12, so 4 × 3 = 12');
+assert.equal($('bigNum').textContent, '12');
+assert.ok($('bigNum').classList.contains('zero'), 'big number bursts');
+assert.ok(st.goal.aim > 0 && st.goal.aim % 3 === 0, 'a new big number');
+await sleep(1300);
+assert.equal($('bigNum').textContent, String(st.goal.aim));
 
 // shuffle needs a second tap while moves remain
 const left = st.cells.filter((c) => !c.gone).length;
@@ -167,12 +187,12 @@ assert.equal(st.cells.length, left);
 
 // reaching the goal: congratulations, then the next stage on its own
 assert.equal(g.winOpen, false);
-st.score = st.target - 15;
-for (const [i, v] of [[0, 24], [1, 8], [2, 3]]) st.cells[i].v = v;
+st.score = st.target - 10;
+st.goal = { aim: 6, count: true };
+for (const [i, v] of [[0, 3], [1, 3]]) st.cells[i].v = v;
 g.sync();
 g.begin(0);
 g.extend(1);
-g.extend(2);
 g.release();
 assert.equal(st.score, st.target);
 assert.equal($('goalText').textContent, 'Goal reached!');
@@ -184,6 +204,30 @@ assert.equal(g.save.prog['times-3'].done, 1);
 await sleep(3400);
 assert.equal(g.winOpen, false, 'moves on by itself');
 assert.equal(g.st.stage, 2);
+
+// stage 3: two numbers that multiply to the big number
+g.save.prog['times-3'].stage = 3;
+g.startGame('times-3', true);
+st = g.st;
+assert.equal(st.stage, 3);
+assert.ok(!$('game').classList.contains('counting'));
+assert.equal($('sumChip').textContent, `Find two numbers: ? × ? = ${st.goal.aim}`);
+assert.equal(document.querySelector('.cell.dim'), null, 'no faded numbers');
+st.goal = { aim: 24, count: false };
+for (const [i, v] of [[0, 3], [1, 8], [2, 5]]) st.cells[i].v = v;
+g.sync();
+g.begin(0);
+assert.equal($('sumChip').textContent, '3 × ? = 24');
+g.extend(1);
+assert.equal($('sumChip').textContent, '3 × 8 = 24');
+assert.equal($('array').querySelectorAll('i.on').length, 24, '3 rows of 8 dots');
+g.extend(2);
+assert.equal($('sumChip').textContent, 'Just 2 numbers. Slide back');
+g.extend(1);
+g.release();
+assert.equal(st.score, 15);
+await sleep(1000);
+assert.ok(document.querySelector('.bubble') && document.querySelector('.bubble').textContent.includes('two numbers'), 'tells her what changed');
 
 // settings
 $('gameMenu').click();

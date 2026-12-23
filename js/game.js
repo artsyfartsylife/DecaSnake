@@ -7,23 +7,24 @@
 //
 // Four kinds of play, each with its own levels:
 //   add   make exactly 10 with numbers 1 to 9         (Easy, Medium, Hard)
-//   sub   red numbers below zero take away: 7 + 5 - 2 (Easy, Medium, Hard)
+//   sub   count down from 10 (Hard: 100) to exactly 0  (Easy, Medium, Hard)
 //   mix   some tens need a red number, some don't     (Easy, Medium, Hard)
-//   times three numbers that make a times fact,
-//         like 3, 8 and 24 for 3 x 8 = 24             (x2 through x12)
+//   times one table at a time toward a big number: count up by 3s to 12,
+//         later two numbers like 3 and 8 for 24       (x2 through x12)
 //
 // A finished chain clears and leaves empty spots, so nothing else moves.
 // Shuffle closes the gaps and mixes what's left. Reach the points goal to
-// pass; clear every number for the grand prize.
+// pass.
 
 export const COLS = 7;
 export const ROWS = 9;
 export const SIZE = COLS * ROWS;
-export const VER = 2;
+export const VER = 3;
 
 export const KINDS = ['add', 'sub', 'mix', 'times'];
 export const LEVELS = ['easy', 'medium', 'hard'];
-export const TABLES = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+// easiest tables first: 2s, 5s and 10s, then 3s and 4s, then the rest
+export const TABLES = [2, 5, 10, 3, 4, 6, 7, 8, 9, 11, 12];
 export const MODES = {
   add: LEVELS.map((l) => 'add-' + l),
   sub: LEVELS.map((l) => 'sub-' + l),
@@ -61,10 +62,11 @@ const GOALS = {
   'sub-easy': 230, 'sub-medium': 240, 'sub-hard': 240,
   'mix-easy': 360, 'mix-medium': 370, 'mix-hard': 380,
   times: 240,
+  'times-count': 150,
 };
 export function targetFor(mode, stage = 1) {
   const s = Math.max(1, stage) - 1;
-  const g = GOALS[mode] || GOALS[kindOf(mode)];
+  const g = isCounting(mode, stage) ? GOALS['times-count'] : GOALS[mode] || GOALS[kindOf(mode)];
   return Math.min(g + s * 2, g + 20);
 }
 export const shufflesFor = (mode) => SHUFFLES[kindOf(mode)];
@@ -233,115 +235,160 @@ export function sumBoard(r, kind, level, n = SIZE) {
   return mixUp(r, vals);
 }
 
-// ---- times facts -----------------------------------------------------------
-// Is a, b, c (any order) a fact from the n times table?
-export function isFact(vals, n) {
-  if (vals.length !== 3) return null;
-  const orders = [[0, 1, 2], [0, 2, 1], [1, 2, 0]];
-  for (const [a, b, c] of orders) {
-    const x = vals[a], y = vals[b], z = vals[c];
-    if (x * y === z && (x === n || y === n) && x >= 1 && y >= 1 && x <= 12 && y <= 12) {
-      const k = x === n ? y : x;
-      return { n, k, p: z };
-    }
-  }
-  return null;
-}
-// Split the cells listed in `spots` into paths of three that touch, so every
-// fact can be laid along a little snake. Returns a list of paths, or null.
-export function tile(r, spots, n = SIZE) {
-  const free = new Set(spots);
-  const order = spots.slice().sort((a, b) => a - b);
-  const paths = [];
-  let tries = 0;
-  const go = () => {
-    if (++tries > 20000) return false;
-    const a = order.find((s) => free.has(s));
-    if (a === undefined) return true;
-    free.delete(a);
-    for (const b of mixUp(r, around(a, n).filter((x) => free.has(x)))) {
-      free.delete(b);
-      const cs = mixUp(r, [...new Set([...around(a, n), ...around(b, n)])].filter((x) => free.has(x)));
-      for (const c of cs) {
-        free.delete(c);
-        paths.push(touching(b, c) ? [a, b, c] : [b, a, c]);
-        if (go()) return true;
-        paths.pop();
-        free.add(c);
-      }
-      free.add(b);
-    }
-    free.add(a);
-    return false;
-  };
-  return go() ? paths : null;
+// ---- times tables -----------------------------------------------------------
+// Times play works one table at a time, toward a big number shown at the top.
+// Stages 1 and 2 count up: drag 3s until they make 12 (3 + 3 + 3 + 3, so
+// 4 × 3 = 12). From stage 3 on, drag two numbers that multiply to it.
+// st.goal holds the big number: { aim, count } (count is true while counting).
+export const COUNT_STAGES = 2;
+export const COUNT_POINTS = 5; // each number in a count-up
+export const MAX_COUNT = 6; // longest count-up asked for
+export const isCounting = (mode, stage) => kindOf(mode) === 'times' && stage <= COUNT_STAGES;
+const ONE_TO_12 = Array.from({ length: 12 }, (_, i) => i + 1);
+
+// Count-up board: about two thirds of it is the table's own number, the rest
+// other numbers from 1 to 12.
+export function countBoard(r, n, size = SIZE) {
+  const others = ONE_TO_12.filter((v) => v !== n);
+  return Array.from({ length: size }, () => (r() < 0.66 ? n : pick(r, others)));
 }
 // The multipliers for one board: 1 to 12 and 2 to 12 again, mixed, so each
 // one shows up about twice.
 function multipliers(r, count) {
   const bag = [];
-  while (bag.length < count) bag.push(...mixUp(r, [...Array.from({ length: 12 }, (_, i) => i + 1), ...Array.from({ length: 11 }, (_, i) => i + 2)]));
+  while (bag.length < count) bag.push(...mixUp(r, [...ONE_TO_12, ...ONE_TO_12.slice(1)]));
   return bag.slice(0, count);
 }
-// Lay facts along tiled paths over the first spots of the board. Leftover
-// numbers go after them. Returns the list of values.
-function layFacts(r, facts, extra, n) {
-  const used = facts.length * 3;
-  let paths = null;
-  for (let t = 0; t < 6 && !paths; t++) paths = tile(r, Array.from({ length: used }, (_, i) => i), n);
-  const vals = Array(used + extra.length);
-  if (!paths) {
-    // should not happen; fall back to facts in reading order
-    paths = facts.map((_, f) => [f * 3, f * 3 + 1, f * 3 + 2]);
+// Cover spots 0 .. count-1 with touching twos. Returns a list of pairs.
+function dominoes(r, count, size) {
+  for (let t = 0; t < 40; t++) {
+    const free = new Set(Array.from({ length: count }, (_, i) => i));
+    const out = [];
+    let ok = true;
+    for (let a = 0; a < count && ok; a++) {
+      if (!free.has(a)) continue;
+      free.delete(a);
+      const opts = around(a, size).filter((b) => free.has(b));
+      if (!opts.length) ok = false;
+      else {
+        const b = pick(r, opts);
+        free.delete(b);
+        out.push([a, b]);
+      }
+    }
+    if (ok) return out;
   }
-  facts.forEach((f, k) => {
-    const three = mixUp(r, [f.n, f.k, f.p]);
-    paths[k].forEach((s, j) => (vals[s] = three[j]));
+  return Array.from({ length: count / 2 }, (_, k) => [2 * k, 2 * k + 1]);
+}
+// Lay pairs of numbers on touching spots, then any leftovers after them.
+function layPairs(r, pairs, extra, size = SIZE) {
+  const used = pairs.length * 2;
+  const spots = dominoes(r, used, size);
+  const vals = Array(used + extra.length);
+  pairs.forEach((p, k) => {
+    const two = r() < 0.5 ? p : [p[1], p[0]];
+    vals[spots[k][0]] = two[0];
+    vals[spots[k][1]] = two[1];
   });
   extra.forEach((v, j) => (vals[used + j] = v));
   return vals;
 }
-export function timesBoard(r, n, size = SIZE) {
-  const count = Math.floor(size / 3);
-  const facts = multipliers(r, count).map((k) => ({ n, k, p: n * k }));
-  return layFacts(r, mixUp(r, facts), [], size);
+// Two-number board: every number of the table sits next to a partner, so
+// n × k is always close by.
+export function pairBoard(r, n, size = SIZE) {
+  const ks = multipliers(r, Math.floor(size / 2));
+  return layPairs(r, ks.map((k) => [n, k]), size % 2 ? [n] : [], size);
 }
-// Sort leftover numbers back into whole facts where they can be.
-export function regroup(values, n) {
-  const bag = new Map();
-  for (const v of values) bag.set(v, (bag.get(v) || 0) + 1);
-  const take = (v) => {
-    bag.set(v, bag.get(v) - 1);
+// Sort what is left back into pairs: each other number with a table number.
+function rePair(r, values, n) {
+  const ns = values.filter((v) => v === n);
+  const others = mixUp(r, values.filter((v) => v !== n));
+  const pairs = [];
+  while (ns.length && others.length) pairs.push([ns.pop(), others.pop()]);
+  while (ns.length >= 2) pairs.push([ns.pop(), ns.pop()]);
+  while (others.length >= 2) pairs.push([others.pop(), others.pop()]);
+  return { pairs: mixUp(r, pairs), extra: [...ns, ...others] };
+}
+// A path of k touching table numbers (a count-up), or null.
+function findCount(cells, n, k, budget = { n: 60000 }) {
+  const go = (path, used) => {
+    if (--budget.n <= 0) return null;
+    if (path.length === k) return path.slice();
+    for (const j of neighbours(cells, path[path.length - 1])) {
+      if (used.has(j) || cells[j].v !== n) continue;
+      path.push(j);
+      used.add(j);
+      const hit = go(path, used);
+      path.pop();
+      used.delete(j);
+      if (hit) return hit;
+    }
+    return null;
   };
-  const has = (v, c = 1) => (bag.get(v) || 0) >= c;
-  const facts = [];
-  // biggest answers first, since a small answer can also be a multiplier
-  const answers = [...new Set(values)].sort((a, b) => b - a);
-  for (const p of answers) {
-    if (p % n || p / n < 1 || p / n > 12) continue;
-    const k = p / n;
-    while (has(p)) {
-      take(p);
-      const ok = k === n ? has(n, 2) : k === p ? false : has(n) && has(k);
-      if (!ok) {
-        bag.set(p, bag.get(p) + 1);
-        break;
-      }
-      take(n);
-      take(k);
-      facts.push({ n, k, p });
+  for (let s = 0; s < cells.length; s++) {
+    if (!live(cells, s) || cells[s].v !== n) continue;
+    const hit = go([s], new Set([s]));
+    if (hit) return hit;
+    if (budget.n <= 0) return null;
+  }
+  return null;
+}
+// Two linked numbers that multiply to p, table numbers first, or null.
+function findPair(cells, n, p) {
+  let other = null;
+  for (let a = 0; a < cells.length; a++) {
+    if (!live(cells, a)) continue;
+    for (const b of neighbours(cells, a)) {
+      if (cells[a].v * cells[b].v !== p) continue;
+      if (cells[a].v === n || cells[b].v === n) return [a, b];
+      if (!other) other = [a, b];
     }
   }
-  const extra = [];
-  for (const [v, c] of bag) for (let i = 0; i < c; i++) extra.push(v);
-  return { facts, extra };
+  return other;
+}
+// Every big number this board can make right now.
+export function aimsFor(cells, n, count) {
+  const out = new Set();
+  if (count) {
+    for (let k = 2; k <= MAX_COUNT; k++) {
+      if (!findCount(cells, n, k)) break;
+      out.add(n * k);
+    }
+    return [...out];
+  }
+  for (let a = 0; a < cells.length; a++) {
+    if (!live(cells, a)) continue;
+    for (const b of neighbours(cells, a)) {
+      const x = cells[a].v, y = cells[b].v;
+      if (x === n || y === n) out.add(x * y);
+    }
+  }
+  return [...out];
+}
+// Pick the next big number, a different one from last time where it can.
+export function pickAim(st) {
+  const n = tableOf(st.mode);
+  const count = isCounting(st.mode, st.stage);
+  let aims = aimsFor(st.cells, n, count);
+  const last = st.goal ? st.goal.aim : 0;
+  if (aims.length > 1) aims = aims.filter((a) => a !== last);
+  // count-ups of 3 to 5 come up most
+  if (count && aims.length > 2) aims = aims.concat(aims.filter((a) => a / n >= 3 && a / n <= 5));
+  st.goal = { aim: aims.length ? pick(roundRng(st), aims) : 0, count };
+  return st.goal;
+}
+// A chain that makes the big number, for the hint button.
+function findTimes(cells, n, goal) {
+  if (!goal || !goal.aim) return null;
+  if (goal.count) return goal.aim % n ? null : findCount(cells, n, goal.aim / n);
+  return findPair(cells, n, goal.aim);
 }
 
 // ---- chains ----------------------------------------------------------------
 export const sumOf = (cells, chain) => chain.reduce((t, i) => t + cells[i].v, 0);
 
 // Is this list of board spots a chain that clears in this mode?
-export function checkChain(cells, chain, mode) {
+export function checkChain(cells, chain, mode, goal) {
   if (chain.length < 2) return { ok: false, reason: 'short' };
   const seen = new Set();
   for (let k = 0; k < chain.length; k++) {
@@ -351,10 +398,19 @@ export function checkChain(cells, chain, mode) {
     seen.add(i);
   }
   if (kindOf(mode) === 'times') {
-    if (chain.length < 3) return { ok: false, reason: 'short' };
-    if (chain.length > 3) return { ok: false, reason: 'long' };
-    const f = isFact(chain.map((i) => cells[i].v), tableOf(mode));
-    return f ? { ok: true, fact: f } : { ok: false, reason: 'notFact' };
+    const g = goal || { aim: 0, count: false };
+    const n = tableOf(mode);
+    const vals = chain.map((i) => cells[i].v);
+    if (g.count) {
+      if (vals.some((v) => v !== n)) return { ok: false, reason: 'notTable' };
+      const sum = vals.length * n;
+      if (sum !== g.aim) return { ok: false, reason: sum > g.aim ? 'over' : 'under', sum };
+      return { ok: true, fact: { n, k: vals.length, p: sum, count: true } };
+    }
+    if (chain.length > 2) return { ok: false, reason: 'long' };
+    const p = vals[0] * vals[1];
+    if (p !== g.aim) return { ok: false, reason: 'notFact', p };
+    return { ok: true, fact: { a: vals[0], b: vals[1], p } };
   }
   const sum = sumOf(cells, chain);
   const aim = aimOf(mode);
@@ -363,9 +419,9 @@ export function checkChain(cells, chain, mode) {
 }
 // Mix rewards long chains more and more: 2 numbers 10, 3 → 20, 4 → 35,
 // 5 → 55, 6 → 80. Add and Subtract give 5 more for each number past two.
-export function pointsFor(n, mode) {
+export function pointsFor(n, mode, count = false) {
   const k = kindOf(mode);
-  if (k === 'times') return FACT_POINTS;
+  if (k === 'times') return count ? COUNT_POINTS * n : FACT_POINTS;
   if (k === 'mix') return 5 + (5 * n * (n - 1)) / 2;
   return CHAIN_BASE + Math.max(0, n - 2) * CHAIN_EXTRA;
 }
@@ -373,7 +429,7 @@ export function pointsFor(n, mode) {
 // Find a chain that clears, starting from the top of the board. Shorter
 // chains are found first from each start. Returns a list of spots, or null.
 export function findChain(cells, mode, opts = {}) {
-  if (kindOf(mode) === 'times') return findFact(cells, tableOf(mode));
+  if (kindOf(mode) === 'times') return findTimes(cells, tableOf(mode), opts.goal);
   const budget = { n: opts.budget || 200000 };
   const maxLen = opts.maxLen || 6;
   let lo = 0, hi = 0;
@@ -410,26 +466,18 @@ function dfs(cells, path, used, sum, len, budget, lo, hi, aim) {
   }
   return null;
 }
-function findFact(cells, n) {
-  for (let a = 0; a < cells.length; a++) {
-    if (!live(cells, a)) continue;
-    for (const b of neighbours(cells, a)) {
-      for (const c of neighbours(cells, b)) {
-        if (c === a) continue;
-        if (isFact([cells[a].v, cells[b].v, cells[c].v], n)) return [a, b, c];
-      }
-    }
-  }
-  return null;
-}
-export const hasChain = (cells, mode) => findChain(cells, mode) !== null;
+export const hasChain = (cells, mode, goal) => findChain(cells, mode, { goal }) !== null;
+// The chain the hint button shows.
+export const hintFor = (st) => findChain(st.cells, st.mode, { goal: st.goal });
 
 // ---- a round ---------------------------------------------------------------
 export function newRound(mode, stage, seed) {
   const r = rng(seed);
   const kind = kindOf(mode);
-  const vals = kind === 'times' ? timesBoard(r, tableOf(mode)) : sumBoard(r, kind, levelOf(mode));
-  return {
+  let vals;
+  if (kind === 'times') vals = isCounting(mode, stage) ? countBoard(r, tableOf(mode)) : pairBoard(r, tableOf(mode));
+  else vals = sumBoard(r, kind, levelOf(mode));
+  const st = {
     ver: VER,
     mode,
     stage,
@@ -441,7 +489,10 @@ export function newRound(mode, stage, seed) {
     target: targetFor(mode, stage),
     matches: 0,
     finished: false,
+    goal: null,
   };
+  if (kind === 'times') pickAim(st);
+  return st;
 }
 function roundRng(st) {
   st.draws = (st.draws || 0) + 1;
@@ -451,17 +502,19 @@ export const leftCount = (st) => st.cells.reduce((t, c) => t + (c.gone ? 0 : 1),
 
 // Clear a chain. Its spots stay empty, so nothing else moves.
 export function play(st, chain) {
-  const res = checkChain(st.cells, chain, st.mode);
+  const res = checkChain(st.cells, chain, st.mode, st.goal);
   if (!res.ok) return res;
   const ids = chain.map((i) => st.cells[i].id);
   for (const i of chain) st.cells[i].gone = true;
-  const pts = pointsFor(chain.length, st.mode);
+  const times = kindOf(st.mode) === 'times';
+  const pts = pointsFor(chain.length, st.mode, times && st.goal.count);
+  if (times) pickAim(st);
   st.matches++;
   st.score += pts;
   // the stage is won the moment the goal is reached
   const win = st.score >= st.target;
   if (win) st.finished = true;
-  return { ok: true, ids, points: pts, matchPoints: pts, win, fact: res.fact, long: kindOf(st.mode) !== 'times' && chain.length >= LONG_CHAIN };
+  return { ok: true, ids, points: pts, matchPoints: pts, win, fact: res.fact, long: !times && chain.length >= LONG_CHAIN };
 }
 
 // Close every gap and mix the numbers that are left. In times play, the
@@ -473,8 +526,12 @@ export function shuffle(st) {
   const r = roundRng(st);
   if (kindOf(st.mode) === 'times') {
     const n = tableOf(st.mode);
-    const { facts, extra } = regroup(p.map((c) => c.v), n);
-    const vals = layFacts(r, mixUp(r, facts), mixUp(r, extra), SIZE);
+    let vals;
+    if (isCounting(st.mode, st.stage)) vals = mixUp(r, p.map((c) => c.v));
+    else {
+      const { pairs, extra } = rePair(r, p.map((c) => c.v), n);
+      vals = layPairs(r, pairs, extra, SIZE);
+    }
     // keep each cell (and its id) and give it its new spot
     const pool = new Map();
     for (const c of p) {
@@ -482,6 +539,7 @@ export function shuffle(st) {
       pool.get(c.v).push(c);
     }
     st.cells = vals.map((v) => pool.get(v).pop());
+    pickAim(st);
     return true;
   }
   st.cells = mixUp(r, p);
@@ -491,7 +549,10 @@ export function shuffle(st) {
 export const reached = (st) => st.score >= st.target;
 // A stage is won the moment the points goal is reached.
 export const won = (st) => reached(st);
-export const stuck = (st) => !hasChain(st.cells, st.mode);
+export const stuck = (st) => (kindOf(st.mode) === 'times' ? !(st.goal && st.goal.aim) : !hasChain(st.cells, st.mode));
 // "8 more tens to win": a ten is worth about 12 points (Mix about 18), a fact 15
 const PER = { times: FACT_POINTS, mix: 18 };
-export const movesLeft = (st) => Math.max(0, Math.ceil((st.target - st.score) / (PER[kindOf(st.mode)] || 12)));
+export const movesLeft = (st) => {
+  const per = isCounting(st.mode, st.stage) ? COUNT_POINTS * 4 : PER[kindOf(st.mode)] || 12;
+  return Math.max(0, Math.ceil((st.target - st.score) / per));
+};

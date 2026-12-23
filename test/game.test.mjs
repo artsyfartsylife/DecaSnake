@@ -38,20 +38,28 @@ assert.ok(!G.touching(0, 2));
   assert.ok(G.checkChain(hund, [0, 1, 2, 3], 'sub-hard').ok);
   assert.ok(G.findChain(hund, 'sub-hard'));
 }
-// times: 3, 8, 24 in any order, must be from the table being played
+// times: count up by the table's number to the big number, then pairs
 {
-  assert.ok(G.isFact([3, 8, 24], 3));
-  assert.ok(G.isFact([24, 8, 3], 3));
-  assert.ok(G.isFact([8, 24, 3], 3));
-  assert.equal(G.isFact([3, 8, 24], 4), null, '3 x 8 is not in the 4 table');
-  assert.ok(G.isFact([4, 4, 16], 4));
-  assert.equal(G.isFact([3, 8, 25], 3), null);
-  const cells = fill([3, 8, 24], G.SIZE, 1);
-  assert.ok(G.checkChain(cells, [0, 1, 2], 'times-3').ok);
-  assert.ok(G.checkChain(cells, [2, 1, 0], 'times-3').ok);
-  assert.equal(G.checkChain(cells, [0, 1], 'times-3').reason, 'short');
-  assert.equal(G.checkChain(cells, [0, 1, 2, 3], 'times-3').reason, 'long');
-  assert.equal(G.checkChain(cells, [0, 1, 2], 'times-4').reason, 'notFact');
+  const cells = fill([3, 3, 3, 3, 8, 24], G.SIZE, 1);
+  const count = { aim: 12, count: true };
+  const r = G.checkChain(cells, [0, 1, 2, 3], 'times-3', count);
+  assert.ok(r.ok);
+  assert.deepEqual(r.fact, { n: 3, k: 4, p: 12, count: true });
+  assert.equal(G.checkChain(cells, [0, 1, 2], 'times-3', count).reason, 'under');
+  assert.equal(G.checkChain(cells, [0, 1, 2, 3], 'times-3', { aim: 9, count: true }).reason, 'over');
+  assert.equal(G.checkChain(cells, [2, 3, 4], 'times-3', count).reason, 'notTable');
+  const pair = { aim: 24, count: false };
+  assert.ok(G.checkChain(cells, [3, 4], 'times-3', pair).ok, '3 x 8 = 24');
+  assert.ok(G.checkChain(cells, [4, 3], 'times-3', pair).ok, 'any order');
+  assert.equal(G.checkChain(cells, [2, 3], 'times-3', pair).reason, 'notFact');
+  assert.equal(G.checkChain(cells, [2, 3, 4], 'times-3', pair).reason, 'long');
+  assert.equal(G.checkChain(cells, [0], 'times-3', pair).reason, 'short');
+  // stages 1 and 2 count up, 3 and on use pairs
+  assert.ok(G.isCounting('times-3', 1) && G.isCounting('times-3', 2));
+  assert.ok(!G.isCounting('times-3', 3));
+  assert.ok(!G.isCounting('add-easy', 1));
+  // easiest tables first
+  assert.deepEqual(G.TABLES.slice(0, 5), [2, 5, 10, 3, 4]);
 }
 
 // boards: right size, sums are a multiple of 10, red numbers where they belong
@@ -63,12 +71,18 @@ for (const m of G.ALL_MODES) {
     const k = G.kindOf(m);
     if (k === 'times') {
       const n = G.tableOf(m);
-      // every number belongs to the table, and a whole fact touches somewhere
-      assert.ok(vals.every((v) => v >= 1 && v <= n * 12), m);
-      assert.ok(G.findChain(st.cells, m), m + ' has a fact');
-      const { facts, extra } = G.regroup(vals, n);
-      assert.equal(facts.length, G.SIZE / 3, m + ' splits into whole facts');
-      assert.equal(extra.length, 0);
+      // only numbers 1 to 12, mostly the table's number, and a big number to make
+      assert.ok(vals.every((v) => v >= 1 && v <= 12), m);
+      assert.ok(vals.filter((v) => v === n).length >= 30, m + ' mostly the table');
+      assert.ok(st.goal.count && st.goal.aim % n === 0 && st.goal.aim / n >= 2 && st.goal.aim / n <= G.MAX_COUNT, m + ' count aim');
+      assert.equal(G.hintFor(st).length, st.goal.aim / n, m + ' hint counts up');
+      const p3 = G.newRound(m, 3, s * 977);
+      const pv = p3.cells.map((c) => c.v);
+      assert.ok(pv.every((v) => v >= 1 && v <= 12), m);
+      assert.ok(!p3.goal.count && p3.goal.aim >= 1, m + ' pair aim');
+      const h = G.hintFor(p3);
+      assert.equal(pv[h[0]] * pv[h[1]], p3.goal.aim, m + ' hint pair');
+      assert.ok(pv[h[0]] === n || pv[h[1]] === n, m + ' hint uses the table');
     } else {
       const aim = G.aimOf(m);
       assert.equal(vals.reduce((a, b) => a + b, 0) % aim, 0, m + ' sum');
@@ -82,12 +96,15 @@ for (const m of G.ALL_MODES) {
   }
 }
 
-// tiling: facts are laid along touching paths of three
-{
-  const r = G.rng(5);
-  const paths = G.tile(r, Array.from({ length: G.SIZE }, (_, i) => i));
-  assert.equal(paths.length, G.SIZE / 3);
-  for (const [a, b, c] of paths) assert.ok(G.touching(a, b) && G.touching(b, c));
+// pairs board: every other number sits next to a table number
+for (let s = 1; s <= 20; s++) {
+  const vals = G.pairBoard(G.rng(s), 7);
+  assert.equal(vals.length, G.SIZE);
+  for (let i = 0; i < vals.length; i++) {
+    if (vals[i] === 7) continue;
+    const near = vals.some((v, j) => v === 7 && G.touching(i, j));
+    assert.ok(near, 'a partner for ' + vals[i]);
+  }
 }
 
 // play leaves empty spots; nothing else moves; reaching the goal wins at once
@@ -111,21 +128,32 @@ assert.equal(G.pointsFor(2, 'add-easy'), 10);
 assert.equal(G.pointsFor(4, 'add-hard'), 20);
 assert.equal(G.pointsFor(4, 'sub-easy'), 20);
 assert.deepEqual([2, 3, 4, 5, 6, 8].map((n) => G.pointsFor(n, 'mix-hard')), [10, 20, 35, 55, 80, 145]);
-assert.equal(G.pointsFor(3, 'times-7'), 15);
+assert.equal(G.pointsFor(2, 'times-7'), 15);
+assert.equal(G.pointsFor(4, 'times-7', true), 20, 'count-up: 5 per number');
 
-// shuffle closes gaps; times shuffle keeps whole facts touching
-{
-  const st = G.newRound('times-6', 1, 11);
-  // clear the first fact found, then shuffle
-  const ch = G.findChain(st.cells, st.mode);
-  G.play(st, ch);
+// times: playing picks the next big number; shuffle keeps pairs touching
+for (const stage of [1, 3]) {
+  const st = G.newRound('times-6', stage, 11);
+  const first = st.goal.aim;
+  const res = G.play(st, G.hintFor(st));
+  assert.ok(res.ok, 'stage ' + stage);
+  assert.equal(res.fact.p, first);
+  assert.equal(res.points, stage === 1 ? 5 * (first / 6) : 15);
+  assert.ok(st.goal.aim > 0);
   const before = st.cells.filter((c) => !c.gone).map((c) => c.v).sort((a, b) => a - b);
   assert.ok(G.shuffle(st));
-  assert.equal(st.cells.length, G.SIZE - 3);
   assert.deepEqual(st.cells.map((c) => c.v).sort((a, b) => a - b), before);
   assert.ok(st.cells.every((c) => !c.gone));
-  assert.ok(G.findChain(st.cells, st.mode));
+  assert.ok(G.hintFor(st), 'something to make after a shuffle');
   assert.equal(st.shuffles, G.shufflesFor('times-6') - 1);
+}
+// stuck when nothing on the board makes a big number
+{
+  const st = G.newRound('times-4', 3, 5);
+  for (const c of st.cells) c.v = 7;
+  G.pickAim(st);
+  assert.equal(st.goal.aim, 0);
+  assert.ok(G.stuck(st));
 }
 {
   const st = G.newRound('mix-medium', 1, 12);
@@ -133,12 +161,6 @@ assert.equal(G.pointsFor(3, 'times-7'), 15);
   const n = st.cells.filter((c) => !c.gone).length;
   assert.ok(G.shuffle(st));
   assert.equal(st.cells.length, n);
-}
-// regroup finds facts in a loose bag
-{
-  const { facts, extra } = G.regroup([3, 8, 24, 3, 3, 9, 5], 3);
-  assert.equal(facts.length, 2);
-  assert.deepEqual(extra.sort((a, b) => a - b), [5]);
 }
 // jumping across empty spots in a straight line
 {

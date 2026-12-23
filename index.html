@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 <div id="app">
@@ -52,7 +52,7 @@
       <div id="goalText" class="goalText">20 more tens to win</div>
     </div>
     <div id="mathBar" class="mathBar">
-      <div id="bigNum" class="bigNum">10</div>
+      <div class="mathTop"><div id="bigNum" class="bigNum">10</div><div id="array" class="array"></div></div>
       <div id="sumChip" class="sumChip idle"></div>
     </div>
     <div id="boardWrap" class="boardWrap">
@@ -126,9 +126,11 @@
         <p>On Hard you start at <b>100</b> and take away tens.</p>
       </div>
       <div id="howTimes" class="hidden">
-        <p>Drag through <b>three numbers that touch</b> to make a times fact.</p>
-        <div class="rules one"><div class="rule"><div class="mini m-snake"><i class="on">3</i><i>5</i><i>12</i><i>6</i><i class="on">8</i><i>4</i><i>9</i><i>2</i><i class="on">24</i></div><span>3 &times; 8 = 24</span></div></div>
-        <p>Any order works: 24, 8, 3 is fine too. Wrong number? <b>Slide back</b> to drop it.</p>
+        <p>The <b>big number</b> at the top is your goal.</p>
+        <p><b>First, count up.</b> Drag through the 3s until they add up to the big number. The dots fill up as you go.</p>
+        <div class="rules one"><div class="rule"><div class="mini m-snake"><i class="on">3</i><i class="on">3</i><i>7</i><i>5</i><i class="on">3</i><i>9</i><i>2</i><i class="on">3</i><i>4</i></div><span>3 + 3 + 3 + 3 = 12, so 4 &times; 3 = 12</span></div></div>
+        <p><b>Then, from stage 3:</b> find <b>two numbers</b> that touch and multiply to the big number, like 3 and 8 for 24.</p>
+        <p>Wrong number? <b>Slide back</b> to drop it.</p>
       </div>
       <p>Reach the <b>points goal</b> and you go straight to the next stage.</p>
       <p>Empty spots in a straight line count as 0, so you can drag right across them. Numbers still too far apart? <b>Shuffle</b> closes the gaps. Hints are free.</p>
@@ -136,6 +138,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=4"></script>
+<script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>

@@ -13,15 +13,16 @@ function randomChain(cells, mode, r) {
   }
   return G.findChain(cells, mode);
 }
-for (const mode of G.ALL_MODES) {
+const runs = G.ALL_MODES.flatMap((m) => (G.kindOf(m) === 'times' ? [[m, 1], [m, G.COUNT_STAGES + 1]] : [[m, 1]]));
+for (const [mode, stage] of runs) {
   const scores = [], clears = [], firstShuffle = [];
   for (let k = 0; k < N; k++) {
-    const st = G.newRound(mode, 1, 1000 + k);
+    const st = G.newRound(mode, stage, 1000 + k);
     st.target = 1e9;
     const r = G.rng(77 + k);
     let guard = 0;
     while (!st.finished && guard++ < 400) {
-      const ch = randomChain(st.cells, mode, r);
+      const ch = G.kindOf(mode) === 'times' ? G.hintFor(st) : randomChain(st.cells, mode, r);
       if (!ch) {
         if (st.shuffles === G.shufflesFor(mode)) firstShuffle.push(st.score);
         if (!G.shuffle(st)) break;
@@ -36,5 +37,6 @@ for (const mode of G.ALL_MODES) {
   scores.sort((a, b) => a - b);
   const q = (p) => scores[Math.floor(p * (scores.length - 1))];
   const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : '-');
-  console.log(mode.padEnd(14), 'p10', q(0.1), 'p25', q(0.25), 'med', q(0.5), 'goal', G.targetFor(mode, 1), 'reachPct', Math.round(scores.filter((x) => x >= G.targetFor(mode, 1)).length / scores.length * 100), 'clear%', Math.round(clears.reduce((a,b)=>a+b,0) / clears.length * 100), 'before1stShuffle', avg(firstShuffle));
+  const goal = G.targetFor(mode, stage);
+  console.log((mode + ' s' + stage).padEnd(16), 'p10', q(0.1), 'p25', q(0.25), 'med', q(0.5), 'goal', goal, 'reachPct', Math.round(scores.filter((x) => x >= goal).length / scores.length * 100), 'clear%', Math.round(clears.reduce((a,b)=>a+b,0) / clears.length * 100), 'before1stShuffle', avg(firstShuffle));
 }

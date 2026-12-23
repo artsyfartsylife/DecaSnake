@@ -300,7 +300,16 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .sumChip.idle { background: transparent; color: #8a94a6; font-weight: 600; font-size: 16px; }
 .mathBar { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 0 8px 6px; }
 .bigNum { display: none; font-size: 56px; font-weight: 900; line-height: 1; color: #263247; transition: color .15s, transform .2s; font-variant-numeric: tabular-nums; }
-#game.count .bigNum { display: block; }
+#game.count .bigNum, #game.times .bigNum { display: block; }
+.mathTop { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.array { display: none; gap: 2px; align-content: center; }
+#game.times .array:not(:empty) { display: grid; }
+.array i { width: var(--d, 10px); height: var(--d, 10px); border-radius: 50%; background: #dfe5ee; transition: background .15s; }
+.array i.on { background: var(--blue); }
+.array.ten i.on { background: #1fa37a; }
+.array.over i.on, .array i.extra { background: var(--orange); }
+.cell.tbl:not(.link) { color: var(--blue2) !important; font-weight: 700; }
+.cell.dim:not(.link) { color: #b7c0cd !important; }
 .bigNum.over { color: var(--orange); }
 .bigNum.ten { color: #1fa37a; transform: scale(1.12); }
 .bigNum.zero { animation: zeroPop .6s cubic-bezier(.2, 1.5, .4, 1); }
